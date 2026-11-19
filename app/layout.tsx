@@ -7,6 +7,7 @@ import { siteUrl } from "../lib/site-seo";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
+  other: { "google-adsense-account": "ca-pub-2723239389607744" },
   title: { default: "AC1899", template: "%s | AC1899" },
   description: "Notizie, mercato, risultati e analisi sul Milan.",
   openGraph: { type: "website", locale: "it_IT", siteName: "AC1899" },
