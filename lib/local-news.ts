@@ -303,6 +303,7 @@ const clubOutlets = [
 ] as const;
 
 const allowedArchiveSources = new Set<string>([
+  "4-4-2.ch",
   ...clubOutlets.map(([, name]) => name),
   ...playerNewsSources.flatMap(group => group.outlets.map(([, name]) => name)),
   "API-Football · tabellino live",
