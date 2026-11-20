@@ -72,6 +72,14 @@ export async function deliverEditorialDrafts() {
       }
       const e = c.editorial;
       if (e?.status !== "ready" || e.sentAt) continue;
+      const titleKey = (title: string) => title.normalize("NFKD").toLocaleLowerCase("it").replace(/[^\p{L}\p{N}]/gu, "");
+      const sameTitle = related.find(item => item.id !== row.id && titleKey(item.title) === titleKey(e.title!));
+      if (sameTitle) {
+        c.editorial = { status: "duplicate", reason: sameTitle.id };
+        const saved = await client.from("ac1899_news_queue").update({ candidate: c }).eq("id", row.id);
+        if (saved.error) throw saved.error;
+        result.duplicates++; continue;
+      }
       if (!process.env.RESEND_API_KEY || !recipient) { result.failed++; continue; }
       const paragraphs = e.body!;
       const chatUrl = editorialChatUrl();
