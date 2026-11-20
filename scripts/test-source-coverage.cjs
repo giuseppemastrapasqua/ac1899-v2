@@ -20,6 +20,7 @@ async function run(failHost,scope="Tutte"){
  return require(n);
  },fetch:async (url,options)=>{assert.equal(options.cache,"no-store","Acquisition must bypass persistent cache: "+url);const parsed=new URL(url);if(parsed.hostname==='news.google.com'){const q=parsed.searchParams.get('q');searches.push(q);if(failHost&&q.includes('site:'+failHost+' '))return {ok:false,status:503};}return {ok:true,text:async()=>'<rss><channel></channel></rss>'};}});
  const configured=exports.approvedSourceSearches();
+ for(const name of ["TuttoMercatoWeb","MilanNews","Pianeta Milan","AC Milan","Radio Rossonera"])assert.equal(exports.isForeignNewsSource(name),false,name);
  await exports.getLocalNews({ingest:true,scanScope:scope,onReport:r=>report=r});
  for(const source of configured){const expected=scope==='Tutte'||(exports.isForeignNewsSource(source.source)?'Estero':'Italia')===scope;assert.equal(searches.filter(q=>q.includes('site:'+source.host+' ')).length,expected?1:0,source.host);assert.equal(report.sourceChecks.some(r=>r.host===source.host),expected);}
  assert.equal(report.scanScope,scope);

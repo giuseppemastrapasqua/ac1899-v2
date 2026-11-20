@@ -315,7 +315,7 @@ const clubOutlets = [
 ] as const;
 
 const foreignNewsSources = new Set<string>([
-  ...clubOutlets.filter(([host]) => !host.endsWith(".it") && host !== "acmilan.com").map(([,source]) => source),
+  ...clubOutlets.filter(([host]) => !host.endsWith(".it") && host !== "acmilan.com" && host !== "tuttomercatoweb.com").map(([,source]) => source),
   ...playerNewsSources.flatMap(group => group.outlets.map(([,source]) => source)),
 ]);
 export function isForeignNewsSource(source:string) { return foreignNewsSources.has(source); }
