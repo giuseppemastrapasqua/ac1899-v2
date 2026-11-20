@@ -172,7 +172,7 @@ function officialPublishedAt(html: string) {
 }
 
 type NewsCandidate = { story: LocalNews; context: string; attempts?: number; lastError?: string };
-export type IngestionReport = { checkedAt: string; feedsRead: number; failedFeeds: number; candidates: number; attempted: number; rewritten: number; persisted: number; duplicates: number; held: number; failed: number; rewriteConfigured: boolean; publishedIds: string[] };
+export type IngestionReport = { checkedAt: string; feedsRead: number; failedFeeds: number; candidates: number; attempted: number; rewritten: number; persisted: number; duplicates: number; held: number; failed: number; rewriteConfigured: boolean; publishedIds: string[]; sourceChecks?: { source: string; host?: string; status: "ok" | "error"; candidates: number; error?: string }[] };
 
 export async function articleContext(url: string, fallback: string): Promise<string> {
   const parsed = URL.parse(url);
@@ -263,6 +263,7 @@ function matchesMilanNews(title: string) {
 }
 
 const clubOutlets = [
+  ["4-4-2.com", "4-4-2.ch"], ["4-4-2.ch", "4-4-2.ch"], ["transferfeed.com", "TransferFeed.com"], ["sportitalia.it", "Sportitalia"],
   ["gazzetta.it", "La Gazzetta dello Sport"], ["corrieredellosport.it", "Corriere dello Sport"],
   ["sport.sky.it", "Sky Sport"], ["sportmediaset.mediaset.it", "SportMediaset"],
   ["milannews.it", "MilanNews"], ["tuttomercatoweb.com", "TuttoMercatoWeb"],
@@ -310,15 +311,23 @@ const allowedArchiveSources = new Set<string>([
   "API-Football · tabellino live",
 ]);
 
-const indexedClubSearches = [
-  { query: '"AC Milan" OR rossoneri OR "Gerry Cardinale" OR RedBird', locale: "it", country: "IT", edition: "Italia" },
-  { query: '"AC Milan" OR "Milan Women" OR "Gerry Cardinale" OR RedBird', locale: "en", country: "GB", edition: "Estero" },
-  { query: '"Milan Femminile" OR "Milan Women" OR "Milan Primavera" OR "Milan Futuro"', locale: "it", country: "IT", edition: "Italia" },
-  { query: '"AC Milan" OR "Milan AC"', locale: "fr", country: "FR", edition: "Estero" },
-  { query: '"AC Milan" OR "Milan"', locale: "es", country: "ES", edition: "Estero" },
-  { query: '"AC Milan" OR "Milan"', locale: "pt", country: "BR", edition: "Estero" },
-  { query: '"AC Milan" OR "AC Mailand"', locale: "de", country: "DE", edition: "Estero" },
-] as const;
+// One indexed search per approved host: aggregate searches can starve smaller outlets.
+export function approvedSourceSearches() {
+  const sources = new Map<string, { host: string; source: string; locale: string; country: string; players: Set<string> }>();
+  for (const [host, source] of clubOutlets) sources.set(host, { host, source, locale: "it-IT", country: "IT", players: new Set() });
+  for (const group of playerNewsSources) for (const [host, source] of group.outlets) {
+    const entry = sources.get(host) ?? { host, source, locale: group.locale, country: group.country, players: new Set<string>() };
+    entry.locale = group.locale; entry.country = group.country;
+    group.players.forEach(player => entry.players.add(player));
+    sources.set(host, entry);
+  }
+  return [...sources.values()].map(({ players, ...source }) => ({ ...source,
+    query: '("AC Milan" OR "Milan AC" OR "AC Mailand" OR rossoneri OR "Milan Women" OR "Milan Femminile" OR "Milan Futuro" OR "Gerry Cardinale" OR RedBird' +
+      [...players].map(player => ' OR "' + player + '"').join("") + ') site:' + source.host + ' when:1d',
+    matches: (title: string) => matchesMilanNews(title) || [...players].some(player =>
+      (" " + normalizeNewsText(title) + " ").includes(" " + normalizeNewsText(player) + " ")),
+  }));
+}
 
 async function readIndexedNews({ query, locale, country, edition, category, sourceFor, matches, limit, checkedAt }: {
   query: string; locale: string; country: string; edition: NonNullable<LocalNews["edition"]>;
@@ -391,11 +400,20 @@ export async function getLocalNews(options: { ingest?: boolean; onReport?: (repo
   const jobs = [
     { name: "AC Milan", run: () => generateOfficialBriefs(checkedAt) },
     ...feeds.map(feed => ({ name: feed.source, run: () => readPressFeed(feed, checkedAt) })),
-    ...playerNewsSources.map(group => ({ name: `Giocatori ${group.country}/${group.locale}`, run: async () => (await readPlayerNews(group, checkedAt)).map(({ summary, ...story }) => ({ story, context: summary })) })),
-    ...indexedClubSearches.map(({ query, ...search }) => ({ name: `Club ${search.country}`, run: async () => (await readIndexedNews({ ...search, query: "(" + query + ") when:1d", sourceFor: host => clubOutlets.find(([domain]) => host === domain || host.endsWith("." + domain))?.[1], category: "Rassegna stampa", matches: matchesMilanNews, limit: 12, checkedAt })).map(({ summary, ...story }) => ({ story, context: summary })) })),
+    ...approvedSourceSearches().map(source => ({ name: source.source, host: source.host, run: async () =>
+      (await readIndexedNews({ query: source.query, locale: source.locale, country: source.country,
+        edition: source.country === "IT" ? "Italia" : "Estero", category: "Rassegna stampa",
+        sourceFor: host => host === source.host || host.endsWith("." + source.host) ? source.source : undefined,
+        matches: source.matches, limit: 12, checkedAt })).map(({ summary, ...story }) => ({ story, context: summary })) })),
   ];
   const sources = await Promise.allSettled(jobs.map(job => job.run()));
   report.feedsRead = sources.length;
+  report.sourceChecks = sources.map((result, index) => ({ source: jobs[index].name,
+    ...("host" in jobs[index] ? { host: jobs[index].host } : {}),
+    status: result.status === "fulfilled" ? "ok" : "error",
+    candidates: result.status === "fulfilled" ? result.value.length : 0,
+    ...(result.status === "rejected" ? { error: result.reason instanceof Error ? result.reason.message : "Fonte non disponibile" } : {}),
+  }));
   sources.forEach((result, i) => { if (result.status === "rejected") { report.failedFeeds++; console.warn("[ac1899-news] Fonte non disponibile", { source: jobs[i].name, reason: result.reason instanceof Error ? result.reason.message : "unknown" }); } });
   const candidates = sources.flatMap(result => result.status === "fulfilled" ? result.value : []) as NewsCandidate[];
   report.candidates = candidates.length;

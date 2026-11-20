@@ -1,0 +1,26 @@
+const fs=require('fs'),vm=require('vm'),ts=require('typescript'),assert=require('node:assert/strict');
+const compile=p=>ts.transpileModule(fs.readFileSync(p,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const playerExports={};vm.runInNewContext(compile('lib/player-news-sources.ts'),{exports:playerExports});
+async function run(failHost){
+ const searches=[];let report;
+ const chain={select(){return this},order(){return this},limit(){return Promise.resolve({data:[],error:null})}};
+ const exports={};
+ vm.runInNewContext(compile('lib/local-news.ts'),{exports,URL,URLSearchParams,AbortSignal,Date,Set,Map,process:{env:{NEXT_PUBLIC_SUPABASE_URL:'https://example.invalid',SUPABASE_SERVICE_ROLE_KEY:'test'}},console:{info(){},warn(){},error(){}},require:n=>{
+ if(n==='@supabase/supabase-js')return {createClient:()=>({from:()=>chain})};
+ if(n==='next/cache')return {unstable_cache:f=>f};
+ if(n==='openai')return {default:class{}};
+ if(n==='./player-news-sources')return playerExports;
+ if(n==='./milan-squad')return {milanSquad:[]};
+ if(n==='./acmilan-news')return {getOfficialMilanNews:async()=>[]};
+ if(n==='./api-football')return {getMilanLiveNews:async()=>[]};
+ return require(n);
+ },fetch:async url=>{const parsed=new URL(url);if(parsed.hostname==='news.google.com'){const q=parsed.searchParams.get('q');searches.push(q);if(failHost&&q.includes('site:'+failHost+' '))return {ok:false,status:503};}return {ok:true,text:async()=>'<rss><channel></channel></rss>'};}});
+ const configured=exports.approvedSourceSearches();
+ await exports.getLocalNews({ingest:true,onReport:r=>report=r});
+ for(const source of configured){assert.equal(searches.filter(q=>q.includes('site:'+source.host+' ')).length,1,source.host);assert.ok(report.sourceChecks.some(r=>r.host===source.host));}
+ for(const group of playerExports.playerNewsSources)for(const [host] of group.outlets)assert.ok(configured.some(s=>s.host===host));
+ assert.ok(configured.length>60);assert.equal(new Set(configured.map(s=>s.host)).size,configured.length);
+ if(failHost)assert.ok(report.sourceChecks.some(r=>r.host===failHost&&r.status==='error'));
+ return configured.length;
+}
+(async()=>{const count=await run();await run('lequipe.fr');console.log(count+' hosts individually queried; all player sources included; failures reported; no publications.');})().catch(e=>{console.error(e);process.exit(1)});
