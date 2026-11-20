@@ -13,6 +13,7 @@ async function run(failHost){
  if(n==='./milan-squad')return {milanSquad:[]};
  if(n==='./acmilan-news')return {getOfficialMilanNews:async()=>[]};
  if(n==='./news-freshness')return {newsWindowMs:300000,isCurrentNewsWindow:()=>false};
+ if(n==='./publisher-article')return {resolvePublisherArticle:async()=>undefined,readPublisherText:r=>r.text(),readPublisherPage:async()=>undefined};
  if(n==='./article-text')return {extractArticleText:()=>''};
  if(n==='./api-football')return {getMilanLiveNews:async()=>[]};
  return require(n);

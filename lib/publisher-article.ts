@@ -1,0 +1,74 @@
+// Resolve indexed titles through the publisher's own public links, never an invented slug.
+const plain = (value: string) => value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1").replace(/<[^>]*>/g," ").replace(/&(?:amp|quot|apos|nbsp|#39);/g,v=>({"&amp;":"&","&quot;":'"',"&apos;":"'","&nbsp;":" ","&#39;":"'"}[v]!)).replace(/\s+/g," ").trim();
+const normalized = (value:string) => plain(value).normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+export function publisherUrl(value:string,host:string,base = "https://"+host+"/"):string|undefined {
+ try { const url=new URL(value.replace(/&amp;/g,"&"),base);
+   if(url.protocol!=="https:" || url.username || url.password || url.port || !(url.hostname===host || url.hostname.endsWith("."+host))) return;
+   if(!url.pathname || url.pathname==="/" || /\.(?:jpg|png|pdf|xml)$/i.test(url.pathname)) return;
+   url.hash=""; return url.href;
+ } catch { return; }
+}
+function titleMatches(a:string,b:string) {
+ const x=normalized(a),y=normalized(b);
+ // Exact title match avoids mistaking related articles for the indexed story.
+ return x.length>=20 && (x===y || (y.startsWith(x+" ") && y.length<=x.length+60));
+}
+export function findPublisherArticle(html:string,title:string,host:string,base="https://"+host+"/"):string|undefined {
+ for(const [,item] of html.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) {
+  const name=item.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1];
+  const url=item.match(/<link\b[^>]*>([\s\S]*?)<\/link>/i)?.[1];
+  if(name && url && titleMatches(title,name)) { const link=publisherUrl(plain(url),host,base);if(link)return link; }
+ }
+ for(const [,json] of html.matchAll(/<script\b[^>]*(?:type=["']application\/ld\+json["']|id=["']__NEXT_DATA__["'])[^>]*>([\s\S]*?)<\/script>/gi)) {
+  try {
+   let remaining=10000;
+   const visit=(value:unknown,depth=0):string|undefined => {
+    if(!value || typeof value!=="object" || depth>15 || --remaining<0)return;
+    if(Array.isArray(value)){for(const entry of value){const found=visit(entry,depth+1);if(found)return found;}return;}
+    const record=value as Record<string,unknown>;
+    const name=record.headline ?? record.title ?? record.name;
+    if(typeof name==="string" && titleMatches(title,name)) {
+     for(const key of ["url","canonicalUrl","link","@id"])if(typeof record[key]==="string") { const found=publisherUrl(record[key] as string,host,base);if(found)return found; }
+    }
+    for(const entry of Object.values(record)){const found=visit(entry,depth+1);if(found)return found;}
+   };
+   const found=visit(JSON.parse(json));if(found)return found;
+  } catch { /* Invalid structured data is not an article link. */ }
+ }
+ for(const [,attrs,body] of html.matchAll(/<a\b([^>]*?)>([\s\S]*?)<\/a>/gi)) {
+  const href=attrs.match(/\bhref=["']([^"']+)["']/i)?.[1];if(!href)continue;
+  const label=attrs.match(/\b(?:title|aria-label)=["']([^"']+)["']/i)?.[1];
+  const alt=body.match(/<img\b[^>]*alt=["']([^"']+)["']/i)?.[1];
+  if(!titleMatches(title,body) && !(label && titleMatches(title,label)) && !(alt && titleMatches(title,alt)))continue;
+  const link=publisherUrl(href,host,base);if(link)return link;
+ }
+}
+export async function readPublisherText(response:Response):Promise<string> {
+ const charset=response.headers?.get("content-type")?.match(/charset=([\w-]+)/i)?.[1];
+ if(charset && /^(?:iso-8859-1|latin1|windows-1252)$/i.test(charset)) return new TextDecoder(charset).decode(await response.arrayBuffer());
+ return response.text();
+}
+export async function readPublisherPage(url:string,host:string):Promise<string|undefined> {
+ const response=await fetch(url,{cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(3000)});
+ if(response.status>=300 && response.status<400){
+  const location=response.headers.get("location");if(!location)return;
+  const target=new URL(location,url);
+  if(target.protocol!=="https:" || target.username || target.password || target.port || !(target.hostname===host || target.hostname.endsWith("."+host)))return;
+  const redirected=await fetch(target.href,{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(3000)});
+  return redirected.ok ? (await readPublisherText(redirected)).slice(0,1500000) : undefined;
+ }
+ return response.ok ? (await readPublisherText(response)).slice(0,1500000) : undefined;
+}
+export async function resolvePublisherArticle(host:string,title:string):Promise<string|undefined> {
+ const root="https://"+host+"/";
+ try {
+  const html=await readPublisherPage(root,host);if(!html)return;
+  const found=findPublisherArticle(html,title,host);if(found)return found;
+  // Only follow an RSS URL explicitly advertised by this publisher, one bounded fallback.
+  const tag=[...html.matchAll(/<link\b[^>]*>/gi)].map(x=>x[0]).find(x=>/type=["']application\/(?:rss|atom)\+xml["']/i.test(x));
+  const href=tag?.match(/href=["']([^"']+)["']/i)?.[1];if(!href)return;
+  const feed=new URL(href.replace(/&amp;/g,"&"),root);
+  if(feed.protocol!=="https:" || feed.username || feed.password || feed.port || !(feed.hostname===host || feed.hostname.endsWith("."+host)))return;
+  const xml=await readPublisherPage(feed.href,host);return xml ? findPublisherArticle(xml,title,host,feed.href) : undefined;
+ } catch { return; }
+}

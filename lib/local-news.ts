@@ -1,4 +1,5 @@
 import { isCurrentNewsWindow, newsWindowMs } from "./news-freshness";
+import { resolvePublisherArticle, readPublisherPage, readPublisherText } from "./publisher-article";
 import { extractArticleText } from "./article-text";
 import { createClient } from "@supabase/supabase-js";
 import { getMilanLiveNews } from "./api-football";
@@ -174,7 +175,7 @@ function officialPublishedAt(html: string) {
 }
 
 type NewsCandidate = { story: LocalNews; context: string; attempts?: number; lastError?: string };
-export type IngestionReport = { checkedAt: string; feedsRead: number; failedFeeds: number; candidates: number; attempted: number; rewritten: number; persisted: number; duplicates: number; held: number; failed: number; rewriteConfigured: boolean; publishedIds: string[]; sourceChecks?: { source: string; host?: string; status: "ok" | "error"; candidates: number; error?: string }[] };
+export type IngestionReport = { checkedAt: string; feedsRead: number; failedFeeds: number; candidates: number; attempted: number; rewritten: number; persisted: number; duplicates: number; held: number; failed: number; rewriteConfigured: boolean; publishedIds: string[]; sourceChecks?: { source: string; host?: string; status: "ok" | "error"; candidates: number; originalUrls?: number; error?: string }[] };
 
 export async function articleContext(url: string, fallback: string): Promise<string> {
   const parsed = URL.parse(url);
@@ -182,9 +183,8 @@ export async function articleContext(url: string, fallback: string): Promise<str
   const allowed = clubOutlets.some(([host]) => matchesHost(host)) || playerNewsSources.some(group => group.outlets.some(([host]) => matchesHost(host)));
   if (!parsed || parsed.protocol !== "https:" || !allowed) return fallback;
   try {
-    const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(4500), redirect: "error" });
-    if (!response.ok) return fallback;
-    const html = (await response.text()).slice(0, 1500000);
+    const html = await readPublisherPage(url, parsed.hostname.replace(/^www\./,""));
+    if (!html) return fallback;
     const paragraphs = extractArticleText(html);
     return paragraphs.length > fallback.length ? paragraphs : fallback;
   } catch { return fallback; }
@@ -216,7 +216,13 @@ async function generateOfficialBriefs(checkedAt: number): Promise<NewsCandidate[
   return results.flatMap(result => result.status === "fulfilled" && result.value ? [result.value] : []);
 }
 
-const feeds: { id: string; source: string; edition: "Italia" | "Estero"; url: string; host: string; limit: number; focused?: boolean }[] = [
+const feeds: { id: string; source: string; edition: "Italia" | "Estero"; url: string; host: string; alternateHosts?: string[]; limit: number; focused?: boolean }[] = [
+  { id: "bbc-football", source: "BBC Sport", edition: "Estero", url: "https://feeds.bbci.co.uk/sport/football/rss.xml", host: "www.bbc.com", alternateHosts: ["www.bbc.co.uk"], limit: 12 },
+  { id: "sky-uk", source: "Sky Sports UK", edition: "Estero", url: "https://www.skysports.com/rss/11095", host: "www.skysports.com", limit: 12 },
+  { id: "cbs-soccer", source: "CBS Sports", edition: "Estero", url: "https://www.cbssports.com/rss/headlines/soccer/", host: "www.cbssports.com", limit: 12 },
+  { id: "as-futbol", source: "Diario AS", edition: "Estero", url: "https://feeds.as.com/mrss-s/pages/as/site/as.com/section/futbol/portada/", host: "as.com", limit: 12 },
+  { id: "marca-internacional", source: "Marca", edition: "Estero", url: "https://e00-marca.uecdn.es/rss/futbol/futbol-internacional.xml", host: "www.marca.com", limit: 12 },
+  { id: "aspor", source: "A Spor", edition: "Estero", url: "https://www.aspor.com.tr/rss/anasayfa.xml", host: "www.aspor.com.tr", limit: 12 },
   { id: "abola", source: "A Bola", edition: "Estero", url: "https://www.abola.pt/rss-articles.xml", host: "www.abola.pt", limit: 12 },
   { id: "record", source: "Record", edition: "Estero", url: "https://www.record.pt/rss/", host: "www.record.pt", limit: 12 },
   { id: "lequipe", source: "L’Équipe", edition: "Estero", url: "https://dwh.lequipe.fr/api/edito/rss?path=/Football/", host: "www.lequipe.fr", limit: 12 },
@@ -235,14 +241,14 @@ async function readPressFeed(feed: typeof feeds[number], checkedAt: number): Pro
     cache: "no-store", signal: AbortSignal.timeout(6000),
   });
   if (!response.ok) throw new Error(`Feed ${feed.source}: HTTP ${response.status}`);
-  const items = [...(await response.text()).matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)]
+  const items = [...(await readPublisherText(response)).matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)]
     .map(([, item]) => ({
       title: rssField(item, "title"), description: rssField(item, "content:encoded") || rssField(item, "description"),
       url: rssField(item, "link"), date: Date.parse(rssField(item, "pubDate")),
     }))
     .filter(item => (feed.focused || matchesMilanNews(item.title))
       && isFreshPublication(item.date, checkedAt)
-      && item.url.startsWith("https://" + feed.host + "/"))
+      && item.url.startsWith("https://") && [feed.host, ...(feed.alternateHosts ?? [])].includes(URL.parse(item.url)?.hostname ?? ""))
     .sort((a, b) => b.date - a.date)
     .slice(0, feed.limit);
   const briefs = await Promise.allSettled(items.map(async item => {
@@ -326,6 +332,7 @@ export function approvedSourceSearches() {
   const sources = new Map<string, { host: string; source: string; locale: string; country: string; players: Set<string> }>();
   for (const [host, source] of clubOutlets) {
     const regional:Record<string,[string,string]>={
+      "ouest-france.fr":["fr-FR","FR"],"leparisien.fr":["fr-FR","FR"],"lesoir.be":["fr-BE","BE"],"lequipe.fr":["fr-FR","FR"],"rmcsport.bfmtv.com":["fr-FR","FR"],"rtp.pt":["pt-PT","PT"],
       "marca.com":["es-ES","ES"],"as.com":["es-ES","ES"],"efe.com":["es-ES","ES"],
       "kicker.de":["de-DE","DE"],"4-4-2.com":["de-CH","CH"],"4-4-2.ch":["de-CH","CH"],
       "ge.globo.com":["pt-BR","BR"],"uol.com.br":["pt-BR","BR"],
@@ -362,7 +369,7 @@ async function readIndexedNews({ query, locale, country, edition, category, sour
   });
   if (!response.ok) throw new Error("Indexed news feed returned HTTP " + response.status);
 
-  return [...(await response.text()).matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].flatMap(([, item]) => {
+  const indexed = [...(await response.text()).matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].flatMap(([, item]) => {
     const source = item.match(/<source\b[^>]*\burl="([^"]+)"[^>]*>([\s\S]*?)<\/source>/i);
     const host = source && URL.parse(source[1])?.hostname;
     if (!source || !host) return [];
@@ -377,9 +384,13 @@ async function readIndexedNews({ query, locale, country, edition, category, sour
     if (!title || !isFreshPublication(date, checkedAt) || !url.startsWith("https://news.google.com/rss/articles/") || !matches(title)) return [];
     return [{
       id: (category === "Rassegna giocatori" ? "player-" : "web-") + createHash("sha256").update(url).digest("hex").slice(0, 18),
-      title, date: new Date(date).toISOString(), source: publisher, category, edition, body: [], summary: rssField(item, "description"),
+      publisherHost: host.replace(/^www\./,""), title, date: new Date(date).toISOString(), source: publisher, category, edition, body: [], summary: rssField(item, "description"),
     }];
   }).sort((a, b) => b.date.localeCompare(a.date)).slice(0, limit);
+  return Promise.all(indexed.map(async ({publisherHost, ...story}) => {
+    const coverSource = await resolvePublisherArticle(publisherHost, story.title);
+    return { ...story, ...(coverSource ? {coverSource} : {}) };
+  }));
 }
 
 function readPlayerNews(group: typeof playerNewsSources[number], checkedAt: number) {
@@ -433,6 +444,7 @@ export async function getLocalNews(options: { ingest?: boolean; onReport?: (repo
     ...("host" in jobs[index] ? { host: jobs[index].host } : {}),
     status: result.status === "fulfilled" ? "ok" : "error",
     candidates: result.status === "fulfilled" ? result.value.length : 0,
+    originalUrls: result.status === "fulfilled" ? result.value.filter(item => item.story.coverSource).length : 0,
     ...(result.status === "rejected" ? { error: result.reason instanceof Error ? result.reason.message : "Fonte non disponibile" } : {}),
   }));
   sources.forEach((result, i) => { if (result.status === "rejected") { report.failedFeeds++; console.warn("[ac1899-news] Fonte non disponibile", { source: jobs[i].name, reason: result.reason instanceof Error ? result.reason.message : "unknown" }); } });

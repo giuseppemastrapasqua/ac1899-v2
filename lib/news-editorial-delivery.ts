@@ -47,13 +47,12 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
   };
   const canRetrySource = (c: Candidate, attempted: string | null) => c.editorial?.status === "held" &&
     c.editorial.reason?.startsWith("Fonte integrale insufficiente") && !!c.story.coverSource &&
-    /\b(milannews\.it|tuttomercatoweb\.com)\//.test(c.story.coverSource) &&
-    (c.sourceRetries ?? 0) < 2 && (!attempted || Date.now() - Date.parse(attempted) > 10 * 60 * 1000);
+    (c.sourceRetries ?? 0) < 2 && (!attempted || Date.now() - Date.parse(attempted) > 30 * 1000);
   const pending = (queue.data ?? []).filter(row => {
     const c = row.candidate as Candidate;
-    return (isCurrentNewsWindow(c.story.date, checkedAt) || recovering(row)) && !(c.story.source === "Pianeta Milan" && pianetaSent >= 2) && !known.has(row.id) && (!c.editorial || canRetrySource(c, row.attempted_at) || (c.editorial.status === "ready" && !c.editorial.sentAt));
+    return (isCurrentNewsWindow(c.story.date, checkedAt) || recovering(row)) && !(c.story.source === "Pianeta Milan" && pianetaSent >= 2) && !known.has(row.id) && (!c.editorial || (recovering(row) && c.editorial.status === "held" && c.editorial.reason?.startsWith("Fonte integrale insufficiente")) || canRetrySource(c, row.attempted_at) || (c.editorial.status === "ready" && !c.editorial.sentAt));
   }).sort((a,b) => {
-    const priority = (candidate: Candidate) => (candidate.story.edition === "Estero" || isForeignNewsSource(candidate.story.source)) && !!candidate.story.coverSource ? 1 : 0;
+    const priority = (candidate: Candidate) => (candidate.story.edition === "Estero" || isForeignNewsSource(candidate.story.source)) ? (candidate.story.coverSource ? 2 : 1) : 0;
     return priority(b.candidate as Candidate) - priority(a.candidate as Candidate) ||
       (b.candidate as Candidate).story.date.localeCompare((a.candidate as Candidate).story.date);
   });
