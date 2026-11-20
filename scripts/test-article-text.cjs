@@ -1,0 +1,7 @@
+const fs=require('fs'),vm=require('vm'),ts=require('typescript'),assert=require('node:assert/strict');const ex={};vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/article-text.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:ex});
+const text='Il centrocampista racconta la sua esperienza nel Milan e il lavoro con il tecnico. '.repeat(6);
+assert.ok(ex.extractArticleText('<div class="text mbottom s33"><script>fake()</script><div>pubblicità</div><p>'+text+'</p></div><p>MENU ESTERNO NON PUBBLICABILE</p>').includes('Il centrocampista'));
+assert.ok(!ex.extractArticleText('<div class="text mbottom s33"><p>'+text+'</p></div><p>MENU ESTERNO NON PUBBLICABILE</p>').includes('MENU ESTERNO'));
+assert.ok(ex.extractArticleText('<script type="application/ld+json">'+JSON.stringify({'@graph':[{articleBody:text}]})+'</script>').includes('Il centrocampista'));
+assert.equal(ex.extractArticleText('<nav><p>'+text+'</p></nav>'),'');
+(async()=>{const html=await (await fetch('https://www.milannews.it/primo-piano/musah-sportmediaset-lo-scudetto-possibile-lavoriamo-questo-amorim-portato-aria-positiva-spogliatoio-636755')).text();const body=ex.extractArticleText(html);assert.ok(body.length>1000);assert.ok(body.includes('Amorim'));assert.ok(!body.includes('isLongArticle'));console.log('Extraction verified: nested publisher body, JSON-LD, menu exclusion and live Musah article ('+body.length+' characters).');})().catch(e=>{console.error(e);process.exit(1)});

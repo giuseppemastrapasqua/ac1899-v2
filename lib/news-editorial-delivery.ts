@@ -14,7 +14,7 @@ function editorialChatUrl(): string | null {
 }
 const escape = (s: string) => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
 type Editorial = { status: "ready" | "held" | "duplicate"; title?: string; body?: string[]; reason?: string; version?: string; sentAt?: string };
-type Candidate = { story: LocalNews; context: string; editorial?: Editorial };
+type Candidate = { story: LocalNews; context: string; editorial?: Editorial; sourceRetries?: number };
 
 // Private drafts only. This worker has no archive INSERT or publishing path.
 export async function deliverEditorialDrafts() {
@@ -37,9 +37,13 @@ export async function deliverEditorialDrafts() {
     const candidate = row.candidate as Candidate;
     return candidate.story.source === "Pianeta Milan" && candidate.editorial?.sentAt && day(candidate.editorial.sentAt) === today;
   }).length;
+  const canRetrySource = (c: Candidate, attempted: string | null) => c.editorial?.status === "held" &&
+    c.editorial.reason?.startsWith("Fonte integrale insufficiente") && !!c.story.coverSource &&
+    /\b(milannews\.it|tuttomercatoweb\.com)\//.test(c.story.coverSource) &&
+    (c.sourceRetries ?? 0) < 2 && (!attempted || Date.now() - Date.parse(attempted) > 10 * 60 * 1000);
   const pending = (queue.data ?? []).filter(row => {
     const c = row.candidate as Candidate;
-    return !(c.story.source === "Pianeta Milan" && pianetaSent >= 2) && !known.has(row.id) && (!c.editorial || (c.editorial.status === "ready" && !c.editorial.sentAt));
+    return !(c.story.source === "Pianeta Milan" && pianetaSent >= 2) && !known.has(row.id) && (!c.editorial || canRetrySource(c, row.attempted_at) || (c.editorial.status === "ready" && !c.editorial.sentAt));
   }).sort((a,b) => (b.candidate as Candidate).story.date.localeCompare((a.candidate as Candidate).story.date));
   const result = { pending: pending.length, drafted: 0, sent: 0, held: 0, duplicates: 0, failed: 0, mailConfigured: !!process.env.RESEND_API_KEY && !!recipient };
   const deadline = Date.now() + 35000;
@@ -48,6 +52,7 @@ export async function deliverEditorialDrafts() {
     const c = row.candidate as Candidate;
     if (c.story.source === "Pianeta Milan" && pianetaSent >= 2) continue;
     try {
+      if (canRetrySource(c, row.attempted_at)) { c.sourceRetries = (c.sourceRetries ?? 0) + 1; delete c.editorial; }
       if (!c.editorial) {
         const context = c.story.coverSource ? await articleContext(c.story.coverSource, c.context) : c.context;
         if (!c.story.coverSource || context.length < 350) {

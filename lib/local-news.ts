@@ -1,3 +1,4 @@
+import { extractArticleText } from "./article-text";
 import { createClient } from "@supabase/supabase-js";
 import { getMilanLiveNews } from "./api-football";
 import OpenAI from "openai";
@@ -183,10 +184,8 @@ export async function articleContext(url: string, fallback: string): Promise<str
     const response = await fetch(url, { next: { revalidate: 300 }, signal: AbortSignal.timeout(4500), redirect: "error" });
     if (!response.ok) return fallback;
     const html = (await response.text()).slice(0, 1500000);
-    const article = html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1] ?? html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1];
-    if (!article) return fallback;
-    const paragraphs = [...article.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map(([, text]) => rssField(`<text>${text}</text>`, "text")).filter(text => text.length > 45).join(" ");
-    return paragraphs.length > fallback.length ? paragraphs.slice(0, 9000) : fallback;
+    const paragraphs = extractArticleText(html);
+    return paragraphs.length > fallback.length ? paragraphs : fallback;
   } catch { return fallback; }
 }
 
