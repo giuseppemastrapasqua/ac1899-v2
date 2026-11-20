@@ -116,6 +116,7 @@ export default function AdminPage() {
   }
 
   const cards = [
+    { title: "Social dei calciatori", text: "Seleziona i post dei giocatori, prepara bozze e scegli i contenuti in home.", href: "/admin/social-giocatori" },
     {
       title: "📰 Gestione News",
       text: "Crea, modifica ed elimina articoli con immagini e news in evidenza.",

@@ -1,0 +1,16 @@
+const fs=require('fs'),vm=require('vm'),ts=require('typescript'),assert=require('node:assert/strict');const ex={};vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/player-social-validation.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:ex,URL,Date});
+const valid={player:'Mike Maignan',handle:'@mmseize',title:'Un messaggio alla squadra',context:'Il contesto originale scritto dalla redazione per i lettori.',url:'https://www.instagram.com/p/Abc_123/?igsh=test',status:'published',verified:true,featured:true};
+assert.equal(ex.validateSocialPost(valid).url,'https://www.instagram.com/p/Abc_123/');
+assert.equal(ex.validateSocialPost({...valid,verified:false}),null);
+assert.equal(ex.validateSocialPost({...valid,url:'https://instagram.com.evil.example/p/post'}),null);
+assert.equal(ex.validateSocialPost({...valid,url:'javascript:alert(1)'}),null);
+assert.equal(ex.validateSocialPost({...valid,url:'https://www.instagram.com/profile/'}),null);
+assert.equal(ex.validateSocialPost({...valid,url:'https://www.instagram.com@evil.example/p/test/'}),null);
+assert.equal(ex.validateSocialPost({...valid,url:'https://www.instagram.com:444/p/test/'}),null);
+assert.equal(ex.parseSocialUrl('https://twitter.com/player/status/12345?s=1').platform,'X');
+assert.equal(ex.parseSocialUrl('https://www.facebook.com/player/posts/12345').platform,'Facebook');
+assert.equal(ex.parseSocialUrl('https://www.tiktok.com/@player/video/12345').platform,'TikTok');
+assert.equal(ex.validateSocialPost({...valid,post_date:'2999-01-01'}),null);
+assert.equal(ex.validateSocialPost({...valid,context:'x'}),null);
+assert.equal(ex.validateSocialPost({...valid,status:'draft',verified:false}).status,'draft');
+console.log('13 checks passed: publication verification, URL validation, tracking removal, platform recognition and draft handling.');

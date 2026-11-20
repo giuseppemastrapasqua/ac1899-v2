@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 export const siteUrl = "https://ac1899.it";
 
 export const publicSections = {
+  "/social-giocatori": ["Il Milan sui social", "I post più interessanti dei calciatori del Milan: contenuti selezionati, contesto e collegamenti originali."],
   "/editoriali": ["Gli editoriali di Rabdo", "Tutti gli editoriali firmati Rabdo: opinioni e riflessioni sul Milan, dal più recente."],
   "/": ["AC1899 · News e analisi sul Milan", "Notizie sul Milan, mercato, risultati, statistiche e analisi della prima squadra e del Milan Femminile."],
   "/milan": ["Rosa Milan 2026/27", "Rosa della prima squadra, numeri di maglia, presenze, minuti, gol e assist."],

@@ -19,5 +19,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       if (!data || data.length < 500) break;
     }
   }
+  const social = await supabase.from("ac1899_player_social").select("id,published_at,updated_at").eq("status","published").lte("published_at",new Date().toISOString());
+  if(social.error) throw new Error("Sitemap: lettura post social non riuscita");
+  for(const post of social.data??[]) urls.push({url:siteUrl+"/social-giocatori/"+post.id,lastModified:new Date(post.updated_at)});
   return [...new Map(urls.map(entry => [entry.url, entry])).values()];
 }
