@@ -1,11 +1,12 @@
 const fs=require('fs'),vm=require('vm'),ts=require('typescript'),assert=require('node:assert/strict');
 const source=ts.transpileModule(fs.readFileSync('lib/news-editorial-delivery.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const freshExports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/news-freshness.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:freshExports,Intl,Date});
-async function run({key=true,fail=false,duplicate=false,sent=false,age=60000,held=false,notified=false,recover=false}={}) {
+async function run({key=true,fail=false,duplicate=false,sent=false,age=60000,held=false,notified=false,recover=false,competition=false}={}) {
  const row={id:'candidate',candidate:{story:{id:'candidate',title:'Milan nuova notizia',date:new Date(Date.now()-age).toISOString(),source:'Sky Sport',coverSource:'https://sport.sky.it/article',body:[]},context:'x'.repeat(600),...(sent?{editorial:{status:'ready',title:'Testo',body:['Testo articolo verificato'],version:'abc',sentAt:'2026-11-19'}}:{})}};
  if(held) { row.candidate.context='short'; row.candidate.editorial={status:'held',reason:'Fonte integrale insufficiente: verifica redazionale necessaria',...(notified?{verificationNotifiedAt:new Date().toISOString()}:{})}; }
+ const rows=competition?[{id:'blocked-foreign',candidate:{story:{...row.candidate.story,id:'blocked-foreign',edition:'Estero',date:new Date(Date.now()-30*60000).toISOString()},context:'short',editorial:{status:'held',reason:'Fonte integrale insufficiente: verifica redazionale necessaria'}}},row]:[row];
  let emails=0,writes=[];
- function query(table){return {select(){return this},gte(){return this},order(){return this},limit(){return Promise.resolve({data:table==='ac1899_news_queue'?[row]:[],error:null})},update(payload){return {eq:async()=>{writes.push(payload);return {error:null}}}}}}
+ function query(table){return {select(){return this},gte(){return this},order(){return this},limit(){return Promise.resolve({data:table==='ac1899_news_queue'?rows:[],error:null})},update(payload){return {eq:async(k,id)=>{writes.push({...payload,id});return {error:null}}}}}}
  const exports={};vm.runInNewContext(source,{exports,require:n=>n==='./publisher-article'?{resolvePublisherArticle:async()=>undefined}:n==='@supabase/supabase-js'?{createClient:()=>({from:query})}:n==='./news-freshness'?freshExports:n==='./local-news'?{approvedSourceSearches:()=>[],isForeignNewsSource:()=>false,articleContext:async(u,c)=>c,generateBrief:async()=>duplicate?{duplicateOf:'existing'}:{title:'Titolo originale',body:['Paragrafo originale sufficientemente completo.']}}:require(n),process:{env:{NEXT_PUBLIC_SUPABASE_URL:'https://test.invalid',SUPABASE_SERVICE_ROLE_KEY:'test',AC1899_EDITORIAL_EMAIL:'editor@example.com',...(key?{RESEND_API_KEY:'test'}:{})}},console:{error(){}},Intl,AbortSignal,fetch:async(url,init)=>{emails++;assert.ok(init.headers['Idempotency-Key']);assert.equal(JSON.parse(init.body).to[0],'editor@example.com');assert.ok(JSON.parse(init.body).html.includes('Pubblicazione fonte:'));if(age>300000)assert.ok(JSON.parse(init.body).subject.includes('RECUPERATA'));return {ok:!fail,status:fail?500:200}}});
  const result=await exports.deliverEditorialDrafts(Date.now(),recover?[row.id]:[]);return {result,emails,writes,row};
 }
@@ -14,11 +15,12 @@ async function run({key=true,fail=false,duplicate=false,sent=false,age=60000,hel
  r=await run({fail:true});assert.equal(r.result.sent,0);assert.equal(r.result.failed,1);assert.equal(r.row.candidate.editorial.sentAt,undefined);
  r=await run({key:false});assert.equal(r.emails,0);assert.equal(r.result.mailConfigured,false);
  r=await run({duplicate:true});assert.equal(r.emails,0);assert.equal(r.result.duplicates,1);
- r=await run({sent:true});assert.equal(r.emails,0);r=await run({age:6*60*1000});assert.equal(r.emails,1);assert.equal(r.result.pending,1);r=await run({age:-60000});assert.equal(r.emails,0);r=await run({age:26*60*60*1000});assert.equal(r.emails,0);
+ r=await run({sent:true});assert.equal(r.emails,0);r=await run({age:6*60*1000});assert.equal(r.emails,1);assert.equal(r.result.pending,1);r=await run({age:-60000});assert.equal(r.emails,0);r=await run({age:61*60000});assert.equal(r.emails,0);r=await run({age:61*60000,recover:true});assert.equal(r.emails,1);r=await run({age:26*60*60*1000});assert.equal(r.emails,0);
  r=await run({held:true});assert.equal(r.emails,0);assert.equal(r.result.sent,0);assert.equal(r.row.candidate.editorial.verificationNotifiedAt,undefined);
  r=await run({held:true,notified:true});assert.equal(r.emails,0);
  r=await run({held:true,fail:true});assert.equal(r.result.failed,0);assert.equal(r.emails,0);assert.equal(r.row.candidate.editorial.verificationNotifiedAt,undefined);
  r=await run({held:true,age:6*60*1000});assert.equal(r.emails,0);
  r=await run({held:true,age:6*60*1000,recover:true});assert.equal(r.emails,0);
- console.log('12 checks passed: delivery, retry, missing key, duplicates, already sent; no archive writes.');
+ r=await run({competition:true});assert.equal(r.writes[0].id,'candidate');assert.equal(r.emails,1);
+ console.log('Delivery checks passed: delivery, retry, missing key, duplicates, already sent; no archive writes.');
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -15,7 +15,7 @@ function editorialChatUrl(): string | null {
   } catch { return null; }
 }
 const escape = (s: string) => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
-type Editorial = { status: "ready" | "held" | "duplicate"; title?: string; body?: string[]; reason?: string; version?: string; sentAt?: string; verificationNotifiedAt?: string };
+type Editorial = { status: "ready" | "held" | "duplicate"; title?: string; body?: string[]; reason?: string; version?: string; sentAt?: string; deliveredBy?: string; recipient?: string; providerMessageId?: string; verificationNotifiedAt?: string };
 type Candidate = { story: LocalNews; context: string; discoveredAt?: string; editorial?: Editorial; sourceRetries?: number };
 
 // Private drafts only. This worker has no archive INSERT or publishing path.
@@ -56,10 +56,15 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
     (c.sourceRetries ?? 0) < 2 && (!attempted || Date.now() - Date.parse(attempted) > 30 * 1000);
   const pending = (queue.data ?? []).filter(row => {
     const c = row.candidate as Candidate;
-    return (isCurrentNewsWindow(c.story.date, checkedAt) || recovering(row)) && !(c.story.source === "Pianeta Milan" && pianetaSent >= 2) && !known.has(row.id) && (!c.editorial || (recovering(row) && c.editorial.status === "held" && c.editorial.reason?.startsWith("Fonte integrale insufficiente")) || canRetrySource(c, row.attempted_at) || (c.editorial.status === "ready" && !c.editorial.sentAt));
+    return (recovering(row) || (isCurrentNewsWindow(c.story.date, checkedAt) && checkedAt - Date.parse(c.story.date) <= 60 * 60 * 1000)) && !(c.story.source === "Pianeta Milan" && pianetaSent >= 2) && !known.has(row.id) && (!c.editorial || (recovering(row) && c.editorial.status === "held" && c.editorial.reason?.startsWith("Fonte integrale insufficiente")) || canRetrySource(c, row.attempted_at) || (c.editorial.status === "ready" && !c.editorial.sentAt));
   }).sort((a,b) => {
     const priority = (candidate: Candidate) => (candidate.story.edition === "Estero" || isForeignNewsSource(candidate.story.source)) ? (candidate.story.coverSource ? 2 : 1) : 0;
-    return priority(b.candidate as Candidate) - priority(a.candidate as Candidate) ||
+    const stage = (candidate: Candidate) => candidate.editorial?.status === "ready" ? 2 : !candidate.editorial ? 1 : 0;
+    const ageGroup = (candidate: Candidate) => Math.floor((checkedAt - Date.parse(candidate.story.date)) / (15 * 60 * 1000));
+    return Number(recovering(b)) - Number(recovering(a)) ||
+      stage(b.candidate as Candidate) - stage(a.candidate as Candidate) ||
+      ageGroup(a.candidate as Candidate) - ageGroup(b.candidate as Candidate) ||
+      priority(b.candidate as Candidate) - priority(a.candidate as Candidate) ||
       (b.candidate as Candidate).story.date.localeCompare((a.candidate as Candidate).story.date);
   });
   const result = { pending: pending.length, drafted: 0, sent: 0, held: 0, duplicates: 0, failed: 0, notified: 0, mailConfigured: !!process.env.RESEND_API_KEY && !!recipient };
@@ -114,7 +119,11 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
         body: JSON.stringify({ from: "AC1899 Redazione <noreply@ac1899.it>", to: [recipient], subject: (recovering(row) || delayed ? "[BOZZA RECUPERATA DA APPROVARE] " : "[BOZZA DA APPROVARE] ") + e.title, text, html: "<h1>" + escape(e.title!) + "</h1>" + paragraphs.map(p=>"<p>"+escape(p)+"</p>").join("") + "<p>Fonte: " + escape(c.story.source) + " — <a href=\"" + escape(c.story.coverSource!) + "\">Articolo originale</a></p>" + "<p>" + escape(timing) + "</p>" + approvalHtml + "<p>ID: " + escape(row.id) + "</p>" }),
       });
       if (!response.ok) throw new Error("Invio bozze HTTP " + response.status);
+      const receipt = typeof response.json === "function" ? await response.json() as {id?:string} : {};
       e.sentAt = new Date().toISOString();
+      e.deliveredBy = "resend";
+      e.recipient = recipient;
+      if (typeof receipt.id === "string") e.providerMessageId = receipt.id;
       const saved = await client.from("ac1899_news_queue").update({ candidate: c }).eq("id",row.id);
       if (saved.error) throw saved.error;
       result.sent++;
