@@ -1,3 +1,4 @@
+import { newsScanScopeAt, type NewsScanScope } from "./news-scan-scope";
 import { resolvePublisherArticle } from "./publisher-article";
 import { isCurrentNewsWindow, newsWindowMs } from "./news-freshness";
 import { createClient } from "@supabase/supabase-js";
@@ -19,7 +20,7 @@ type Editorial = { status: "ready" | "held" | "duplicate"; title?: string; body?
 type Candidate = { story: LocalNews; context: string; discoveredAt?: string; editorial?: Editorial; sourceRetries?: number };
 
 // Private drafts only. This worker has no archive INSERT or publishing path.
-export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds: string[] = []) {
+export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds: string[] = [], scanScope: NewsScanScope = newsScanScopeAt(checkedAt)) {
   const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
   const [queue, archive] = await Promise.all([
     client.from("ac1899_news_queue").select("id,candidate,attempted_at").gte("candidate->story->>date", new Date(checkedAt - 26 * 60 * 60 * 1000).toISOString()).order("candidate->story->>date", { ascending: false }).limit(1000),
@@ -56,7 +57,7 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
     (c.sourceRetries ?? 0) < 2 && (!attempted || Date.now() - Date.parse(attempted) > 30 * 1000);
   const pending = (queue.data ?? []).filter(row => {
     const c = row.candidate as Candidate;
-    return (recovering(row) || (isCurrentNewsWindow(c.story.date, checkedAt) && checkedAt - Date.parse(c.story.date) <= 60 * 60 * 1000)) && !(c.story.source === "Pianeta Milan" && pianetaSent >= 2) && !known.has(row.id) && (!c.editorial || (recovering(row) && c.editorial.status === "held" && c.editorial.reason?.startsWith("Fonte integrale insufficiente")) || canRetrySource(c, row.attempted_at) || (c.editorial.status === "ready" && !c.editorial.sentAt));
+    return (recovering(row) || ((isForeignNewsSource(c.story.source) ? "Estero" : "Italia") === scanScope && isCurrentNewsWindow(c.story.date, checkedAt) && checkedAt - Date.parse(c.story.date) <= 60 * 60 * 1000)) && !(c.story.source === "Pianeta Milan" && pianetaSent >= 2) && !known.has(row.id) && (!c.editorial || (recovering(row) && c.editorial.status === "held" && c.editorial.reason?.startsWith("Fonte integrale insufficiente")) || canRetrySource(c, row.attempted_at) || (c.editorial.status === "ready" && !c.editorial.sentAt));
   }).sort((a,b) => {
     const priority = (candidate: Candidate) => (candidate.story.edition === "Estero" || isForeignNewsSource(candidate.story.source)) ? (candidate.story.coverSource ? 2 : 1) : 0;
     const stage = (candidate: Candidate) => candidate.editorial?.status === "ready" ? 2 : !candidate.editorial ? 1 : 0;

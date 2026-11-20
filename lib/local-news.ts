@@ -1,3 +1,4 @@
+import { newsScanScopeAt, type NewsScanScope } from "./news-scan-scope";
 import { isCurrentNewsWindow, newsWindowMs } from "./news-freshness";
 import { resolvePublisherArticle, readPublisherPage, readPublisherText } from "./publisher-article";
 import { extractArticleText } from "./article-text";
@@ -175,7 +176,7 @@ function officialPublishedAt(html: string) {
 }
 
 type NewsCandidate = { story: LocalNews; context: string; discoveredAt?: string; attempts?: number; lastError?: string };
-export type IngestionReport = { checkedAt: string; feedsRead: number; failedFeeds: number; candidates: number; attempted: number; rewritten: number; persisted: number; duplicates: number; held: number; failed: number; rewriteConfigured: boolean; publishedIds: string[]; sourceChecks?: { source: string; host?: string; status: "ok" | "error"; candidates: number; originalUrls?: number; error?: string }[] };
+export type IngestionReport = { scanScope?: NewsScanScope | "Tutte"; checkedAt: string; feedsRead: number; failedFeeds: number; candidates: number; attempted: number; rewritten: number; persisted: number; duplicates: number; held: number; failed: number; rewriteConfigured: boolean; publishedIds: string[]; sourceChecks?: { source: string; host?: string; status: "ok" | "error"; candidates: number; originalUrls?: number; error?: string }[] };
 
 export async function articleContext(url: string, fallback: string): Promise<string> {
   const parsed = URL.parse(url);
@@ -407,7 +408,7 @@ function readPlayerNews(group: typeof playerNewsSources[number], checkedAt: numb
   });
 }
 
-export async function getLocalNews(options: { ingest?: boolean; onReport?: (report: IngestionReport) => void } = {}): Promise<LocalNews[]> {
+export async function getLocalNews(options: { ingest?: boolean; scanScope?: NewsScanScope | "Tutte"; onReport?: (report: IngestionReport) => void } = {}): Promise<LocalNews[]> {
   const checkedAt = Date.now();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -429,10 +430,13 @@ export async function getLocalNews(options: { ingest?: boolean; onReport?: (repo
   if (!options.ingest) return merge([...reviewed, ...stored]);
   const report: IngestionReport = { checkedAt: new Date(checkedAt).toISOString(), feedsRead: 0, failedFeeds: 0, candidates: 0, attempted: 0, rewritten: 0, persisted: 0, duplicates: 0, held: 0, failed: 0, rewriteConfigured: !!process.env.OPENAI_API_KEY, publishedIds: [] };
   if (!client || saved?.error) throw new Error("Archivio notizie non disponibile: acquisizione non eseguita");
+  const scanScope = options.scanScope ?? newsScanScopeAt(checkedAt);
+  report.scanScope = scanScope;
+  const includesSource = (source: string) => scanScope === "Tutte" || (isForeignNewsSource(source) ? "Estero" : "Italia") === scanScope;
   const jobs = [
-    { name: "AC Milan", run: () => generateOfficialBriefs(checkedAt) },
-    ...feeds.map(feed => ({ name: feed.source, run: () => readPressFeed(feed, checkedAt) })),
-    ...approvedSourceSearches().map(source => ({ name: source.source, host: source.host, run: async () =>
+    ...(includesSource("AC Milan") ? [{ name: "AC Milan", run: () => generateOfficialBriefs(checkedAt) }] : []),
+    ...feeds.filter(feed => includesSource(feed.source)).map(feed => ({ name: feed.source, run: () => readPressFeed(feed, checkedAt) })),
+    ...approvedSourceSearches().filter(source => includesSource(source.source)).map(source => ({ name: source.source, host: source.host, run: async () =>
       (await readIndexedNews({ query: source.query, locale: source.locale, country: source.country,
         edition: source.country === "IT" ? "Italia" : "Estero", category: "Rassegna stampa",
         sourceFor: host => host === source.host || host.endsWith("." + source.host) ? source.source : undefined,
