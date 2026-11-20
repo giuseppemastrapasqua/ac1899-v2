@@ -1,4 +1,12 @@
 export const playerNewsSources = [
+  { players: ["Loftus-Cheek", "Milan"], locale: "tr-TR", country: "TR", outlets: [
+    ["fotospor.com.tr", "Fotospor"], ["fotospor.com", "Fotospor"], ["fanatik.com.tr", "Fanatik"],
+    ["fotomac.com.tr", "Fotomaç"], ["aspor.com.tr", "A Spor"], ["ntvspor.net", "NTV Spor"], ["trtspor.com.tr", "TRT Spor"],
+  ] },
+  { players: ["Cardinale", "RedBird", "Pulisic", "Musah"], locale: "en-US", country: "US", outlets: [
+    ["nbcsports.com", "NBC Sports"], ["si.com", "Sports Illustrated"], ["sportico.com", "Sportico"],
+    ["sportsbusinessjournal.com", "Sports Business Journal"], ["frontofficesports.com", "Front Office Sports"],
+  ] },
   { players: ["Pulisic", "Musah"], locale: "en-US", country: "US", outlets: [
     ["foxsports.com", "FOX Sports"], ["usatoday.com", "USA TODAY Sports"], ["apnews.com", "Associated Press"],
     ["espn.com", "ESPN"], ["cbssports.com", "CBS Sports"], ["ussoccer.com", "U.S. Soccer"], ["nytimes.com", "The New York Times"],

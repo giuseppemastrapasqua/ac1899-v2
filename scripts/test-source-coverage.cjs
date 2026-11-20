@@ -21,6 +21,9 @@ async function run(failHost){
  await exports.getLocalNews({ingest:true,onReport:r=>report=r});
  for(const source of configured){assert.equal(searches.filter(q=>q.includes('site:'+source.host+' ')).length,1,source.host);assert.ok(report.sourceChecks.some(r=>r.host===source.host));}
  for(const group of playerExports.playerNewsSources)for(const [host] of group.outlets)assert.ok(configured.some(s=>s.host===host));
+ for(const host of ['fotospor.com.tr','fanatik.com.tr','aspor.com.tr']){const source=configured.find(s=>s.host===host);assert.ok(source,host);assert.equal(source.country,'TR');}
+ for(const host of ['sportico.com','nbcsports.com','frontofficesports.com'])assert.equal(configured.find(s=>s.host===host).country,'US');
+ assert.equal(configured.find(s=>s.host==='marca.com').locale,'es-ES');
  assert.ok(configured.length>60);assert.equal(new Set(configured.map(s=>s.host)).size,configured.length);
  if(failHost)assert.ok(report.sourceChecks.some(r=>r.host===failHost&&r.status==='error'));
  return configured.length;

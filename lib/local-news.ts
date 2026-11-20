@@ -324,7 +324,18 @@ const allowedArchiveSources = new Set<string>([
 // One indexed search per approved host: aggregate searches can starve smaller outlets.
 export function approvedSourceSearches() {
   const sources = new Map<string, { host: string; source: string; locale: string; country: string; players: Set<string> }>();
-  for (const [host, source] of clubOutlets) sources.set(host, { host, source, locale: "it-IT", country: "IT", players: new Set() });
+  for (const [host, source] of clubOutlets) {
+    const regional:Record<string,[string,string]>={
+      "marca.com":["es-ES","ES"],"as.com":["es-ES","ES"],"efe.com":["es-ES","ES"],
+      "kicker.de":["de-DE","DE"],"4-4-2.com":["de-CH","CH"],"4-4-2.ch":["de-CH","CH"],
+      "ge.globo.com":["pt-BR","BR"],"uol.com.br":["pt-BR","BR"],
+      "bbc.co.uk":["en-GB","GB"],"bbc.com":["en-GB","GB"],"theguardian.com":["en-GB","GB"],
+      "skysports.com":["en-GB","GB"],"ft.com":["en-GB","GB"],"sunderlandecho.com":["en-GB","GB"],"thenorthernecho.co.uk":["en-GB","GB"],
+      "reuters.com":["en-US","US"],"transferfeed.com":["en-GB","GB"],
+    };
+    const [locale,country]=regional[host]??["it-IT","IT"];
+    sources.set(host,{host,source,locale,country,players:new Set()});
+  }
   for (const group of playerNewsSources) for (const [host, source] of group.outlets) {
     const entry = sources.get(host) ?? { host, source, locale: group.locale, country: group.country, players: new Set<string>() };
     entry.locale = group.locale; entry.country = group.country;

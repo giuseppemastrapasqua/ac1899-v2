@@ -116,6 +116,7 @@ export default function AdminPage() {
   }
 
   const cards = [
+    { title: "Portafoglio notizie", text: "Tutte le proposte raccolte oggi, fonti estere, bozze e verifiche in un unico posto.", href: "/admin/redazione" },
     { title: "Social dei calciatori", text: "Seleziona i post dei giocatori, prepara bozze e scegli i contenuti in home.", href: "/admin/social-giocatori" },
     {
       title: "📰 Gestione News",
