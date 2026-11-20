@@ -1,3 +1,4 @@
+import { getRabdoEditorials } from "../lib/rabdo-editorials";
 import { isTestArticle } from "../lib/article-seo";
 import Link from "next/link";
 import NewsAutoRefresh from "../components/NewsAutoRefresh";
@@ -37,6 +38,7 @@ export default async function Home() {
     supabase.from("news").select("id,title,category,image_url,created_at").order("created_at", { ascending: false }).limit(24).abortSignal(AbortSignal.timeout(5000)),
     supabase.from("creator_videos").select("id,title,creator,youtube_url,published_at").order("published_at", { ascending: false }).limit(3).abortSignal(AbortSignal.timeout(5000)),
   ]);
+  const rabdoEditorials = await getRabdoEditorials();
   const all: Story[] = [
     ...local.map(story => ({ ...story, href: localNewsHref(story.id) })),
     ...(editorialResult.data ?? []).map(story => ({ title: story.title, source: "Redazione AC1899", date: story.created_at, category: story.category, image: story.image_url, href: `/news/${story.id}` })),
@@ -104,8 +106,8 @@ export default async function Home() {
             <div className={styles.rabdoTop}><span className={styles.eyebrow}>LA MIA OPINIONE</span><span className={styles.signature} aria-hidden="true">R.</span></div>
             <h2 id="rabdo-title">Il punto<br />di Rabdo<span>.</span></h2>
             <p className={styles.rabdoClaim}>La mia lettura del Milan.<br />Ogni mattina, senza giri di parole.</p>
-            <div className={styles.launch}>DA LUNEDÌ 23 NOVEMBRE 2026</div>
-            <p>Qui leggerai il mio editoriale del mattino: una posizione, i fatti e le ragioni per discuterne insieme.</p>
+            <p><Link href="/editoriali">TUTTI GLI EDITORIALI DI RABDO</Link></p>
+            <div>{rabdoEditorials.slice(0, 3).map(item => <p key={item.id}><Link href={"/news/" + item.id}>{item.title}</Link></p>)}</div>
             <p className={styles.byline}>Rabdo <span>· AC1899</span></p>
           </section>
           <section className={styles.panel} aria-labelledby="situation-title"><span className={styles.eyebrow}>IL PUNTO SULLA SQUADRA</span><h2 id="situation-title">Situazione Milan</h2>

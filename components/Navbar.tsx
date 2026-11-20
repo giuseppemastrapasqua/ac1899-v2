@@ -17,6 +17,7 @@ export default function Navbar() {
     { label: "Milan", href: "/milan" },
     { label: "Femminile", href: "/milan-femminile" },
     { label: "News", href: "/news" },
+    { label: "Editoriali di Rabdo", href: "/editoriali" },
     { label: "Campionato", href: "/campionato" },
     { label: "Match Analyst AI", href: "/campionato/analisi" },
     { label: "MVP", href: "/mvp-del-mese" },
