@@ -15,10 +15,10 @@ async function run({key=true,fail=false,duplicate=false,sent=false,age=60000,hel
  r=await run({key:false});assert.equal(r.emails,0);assert.equal(r.result.mailConfigured,false);
  r=await run({duplicate:true});assert.equal(r.emails,0);assert.equal(r.result.duplicates,1);
  r=await run({sent:true});assert.equal(r.emails,0);r=await run({age:6*60*1000});assert.equal(r.emails,0);assert.equal(r.result.pending,0);r=await run({age:-60000});assert.equal(r.emails,0);
- r=await run({held:true});assert.equal(r.result.notified,1);assert.equal(r.result.sent,0);assert.ok(r.row.candidate.editorial.verificationNotifiedAt);
+ r=await run({held:true});assert.equal(r.emails,0);assert.equal(r.result.sent,0);assert.equal(r.row.candidate.editorial.verificationNotifiedAt,undefined);
  r=await run({held:true,notified:true});assert.equal(r.emails,0);
- r=await run({held:true,fail:true});assert.equal(r.result.failed,1);assert.equal(r.row.candidate.editorial.verificationNotifiedAt,undefined);
+ r=await run({held:true,fail:true});assert.equal(r.result.failed,0);assert.equal(r.emails,0);assert.equal(r.row.candidate.editorial.verificationNotifiedAt,undefined);
  r=await run({held:true,age:6*60*1000});assert.equal(r.emails,0);
- r=await run({held:true,age:6*60*1000,recover:true});assert.equal(r.result.notified,1);
+ r=await run({held:true,age:6*60*1000,recover:true});assert.equal(r.emails,0);
  console.log('12 checks passed: delivery, retry, missing key, duplicates, already sent; no archive writes.');
 })().catch(e=>{console.error(e);process.exit(1)});
