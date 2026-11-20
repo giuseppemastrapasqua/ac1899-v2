@@ -16,7 +16,7 @@ async function run(failHost){
  if(n==='./article-text')return {extractArticleText:()=>''};
  if(n==='./api-football')return {getMilanLiveNews:async()=>[]};
  return require(n);
- },fetch:async url=>{const parsed=new URL(url);if(parsed.hostname==='news.google.com'){const q=parsed.searchParams.get('q');searches.push(q);if(failHost&&q.includes('site:'+failHost+' '))return {ok:false,status:503};}return {ok:true,text:async()=>'<rss><channel></channel></rss>'};}});
+ },fetch:async (url,options)=>{assert.equal(options.cache,"no-store","Acquisition must bypass persistent cache: "+url);const parsed=new URL(url);if(parsed.hostname==='news.google.com'){const q=parsed.searchParams.get('q');searches.push(q);if(failHost&&q.includes('site:'+failHost+' '))return {ok:false,status:503};}return {ok:true,text:async()=>'<rss><channel></channel></rss>'};}});
  const configured=exports.approvedSourceSearches();
  await exports.getLocalNews({ingest:true,onReport:r=>report=r});
  for(const source of configured){assert.equal(searches.filter(q=>q.includes('site:'+source.host+' ')).length,1,source.host);assert.ok(report.sourceChecks.some(r=>r.host===source.host));}

@@ -197,7 +197,7 @@ async function generateOfficialBriefs(checkedAt: number): Promise<NewsCandidate[
     .filter(story => !reviewed.some(entry => entry.coverSource === story.url));
   const results = await Promise.allSettled(updates.map(async story => {
     const response = await fetch(story.url, {
-      next: { revalidate: 60 }, signal: AbortSignal.timeout(5000), redirect: "error",
+      cache: "no-store", signal: AbortSignal.timeout(5000), redirect: "error",
     });
     if (!response.ok) return;
     const html = await response.text();
@@ -232,7 +232,7 @@ const feeds: { id: string; source: string; edition: "Italia" | "Estero"; url: st
 
 async function readPressFeed(feed: typeof feeds[number], checkedAt: number): Promise<NewsCandidate[]> {
   const response = await fetch(feed.url, {
-    next: { revalidate: 60 }, signal: AbortSignal.timeout(6000),
+    cache: "no-store", signal: AbortSignal.timeout(6000),
   });
   if (!response.ok) throw new Error(`Feed ${feed.source}: HTTP ${response.status}`);
   const items = [...(await response.text()).matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)]
@@ -347,7 +347,7 @@ async function readIndexedNews({ query, locale, country, edition, category, sour
     q: query, hl: locale, gl: country, ceid: country + ":" + locale.split("-")[0],
   });
   const response = await fetch("https://news.google.com/rss/search?" + params, {
-    next: { revalidate: 60 }, signal: AbortSignal.timeout(7500),
+    cache: "no-store", signal: AbortSignal.timeout(7500),
   });
   if (!response.ok) throw new Error("Indexed news feed returned HTTP " + response.status);
 
