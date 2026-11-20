@@ -12,7 +12,7 @@ import { getOfficialMilanNews } from "./acmilan-news";
 
 export type LocalNews = {
   id: string; title: string; source: string; date: string; category: string;
-  body: string[]; edition?: "Italia" | "Estero"; coverSource?: string;
+  body: string[]; publisherHost?: string; edition?: "Italia" | "Estero"; coverSource?: string;
 };
 
 const reviewed: LocalNews[] = [
@@ -174,7 +174,7 @@ function officialPublishedAt(html: string) {
   return Date.parse(timestamp);
 }
 
-type NewsCandidate = { story: LocalNews; context: string; attempts?: number; lastError?: string };
+type NewsCandidate = { story: LocalNews; context: string; discoveredAt?: string; attempts?: number; lastError?: string };
 export type IngestionReport = { checkedAt: string; feedsRead: number; failedFeeds: number; candidates: number; attempted: number; rewritten: number; persisted: number; duplicates: number; held: number; failed: number; rewriteConfigured: boolean; publishedIds: string[]; sourceChecks?: { source: string; host?: string; status: "ok" | "error"; candidates: number; originalUrls?: number; error?: string }[] };
 
 export async function articleContext(url: string, fallback: string): Promise<string> {
@@ -387,9 +387,9 @@ async function readIndexedNews({ query, locale, country, edition, category, sour
       publisherHost: host.replace(/^www\./,""), title, date: new Date(date).toISOString(), source: publisher, category, edition, body: [], summary: rssField(item, "description"),
     }];
   }).sort((a, b) => b.date.localeCompare(a.date)).slice(0, limit);
-  return Promise.all(indexed.map(async ({publisherHost, ...story}) => {
-    const coverSource = await resolvePublisherArticle(publisherHost, story.title);
-    return { ...story, ...(coverSource ? {coverSource} : {}) };
+  return Promise.all(indexed.map(async ({publisherHost, ...story}, index) => {
+    const coverSource = index < 2 ? await resolvePublisherArticle(publisherHost, story.title) : undefined;
+    return { ...story, publisherHost, ...(coverSource ? {coverSource} : {}) };
   }));
 }
 
@@ -459,6 +459,7 @@ export async function getLocalNews(options: { ingest?: boolean; onReport?: (repo
   for (const candidate of candidates) {
     const title = normalizeNewsText(candidate.story.title);
     if (existingIds.has(candidate.story.id) || existingTitles.has(title) || (candidate.story.coverSource && existingUrls.has(candidate.story.coverSource)) || candidateTitles.has(title)) { report.duplicates++; continue; }
+    candidate.discoveredAt = new Date(checkedAt).toISOString();
     candidateTitles.add(title); unique.set(candidate.story.id, candidate);
   }
   const queue = client.from("ac1899_news_queue");

@@ -1,7 +1,8 @@
-import { isCurrentNewsWindow } from "./news-freshness";
+import { resolvePublisherArticle } from "./publisher-article";
+import { isCurrentNewsWindow, newsWindowMs } from "./news-freshness";
 import { createClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
-import { articleContext, generateBrief, isForeignNewsSource, type LocalNews } from "./local-news";
+import { articleContext, generateBrief, isForeignNewsSource, approvedSourceSearches, type LocalNews } from "./local-news";
 
 const recipient = process.env.AC1899_EDITORIAL_EMAIL;
 function editorialChatUrl(): string | null {
@@ -15,16 +16,21 @@ function editorialChatUrl(): string | null {
 }
 const escape = (s: string) => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
 type Editorial = { status: "ready" | "held" | "duplicate"; title?: string; body?: string[]; reason?: string; version?: string; sentAt?: string; verificationNotifiedAt?: string };
-type Candidate = { story: LocalNews; context: string; editorial?: Editorial; sourceRetries?: number };
+type Candidate = { story: LocalNews; context: string; discoveredAt?: string; editorial?: Editorial; sourceRetries?: number };
 
 // Private drafts only. This worker has no archive INSERT or publishing path.
 export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds: string[] = []) {
   const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
   const [queue, archive] = await Promise.all([
-    client.from("ac1899_news_queue").select("id,candidate,attempted_at").order("attempted_at", { ascending: true, nullsFirst: true }).limit(200),
+    client.from("ac1899_news_queue").select("id,candidate,attempted_at").gte("candidate->story->>date", new Date(checkedAt - 26 * 60 * 60 * 1000).toISOString()).order("candidate->story->>date", { ascending: false }).limit(1000),
     client.from("ac1899_news_archive").select("id,story").order("published_at", { ascending: false }).limit(150),
   ]);
   if (queue.error || archive.error) throw new Error("Lettura redazione non disponibile");
+  const approvedHosts = approvedSourceSearches();
+  for (const row of queue.data ?? []) {
+    const c = row.candidate as Candidate;
+    if (!c.story.coverSource && !c.story.publisherHost) c.story.publisherHost = approvedHosts.find(source => source.source === c.story.source)?.host;
+  }
   const related = (archive.data ?? []).map(row => ({ id: row.id, title: row.story.title, date: row.story.date, summary: (row.story.body ?? []).join(" ").slice(0, 800) }));
   const known = new Set(related.map(row => row.id));
   for (const row of queue.data ?? []) {
@@ -46,7 +52,7 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
       Date.parse(c.story.date) <= checkedAt && day(c.story.date) === day(new Date(checkedAt).toISOString());
   };
   const canRetrySource = (c: Candidate, attempted: string | null) => c.editorial?.status === "held" &&
-    c.editorial.reason?.startsWith("Fonte integrale insufficiente") && !!c.story.coverSource &&
+    c.editorial.reason?.startsWith("Fonte integrale insufficiente") && !!(c.story.coverSource || c.story.publisherHost) &&
     (c.sourceRetries ?? 0) < 2 && (!attempted || Date.now() - Date.parse(attempted) > 30 * 1000);
   const pending = (queue.data ?? []).filter(row => {
     const c = row.candidate as Candidate;
@@ -58,13 +64,14 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
   });
   const result = { pending: pending.length, drafted: 0, sent: 0, held: 0, duplicates: 0, failed: 0, notified: 0, mailConfigured: !!process.env.RESEND_API_KEY && !!recipient };
   const deadline = Date.now() + 35000;
-  for (const row of pending.slice(0,4)) {
-    if (Date.now() > deadline) break;
+  for (const row of pending.slice(0,2)) {
+    if (Date.now() > deadline - 20000) break;
     const c = row.candidate as Candidate;
     if (c.story.source === "Pianeta Milan" && pianetaSent >= 2) continue;
     try {
       if (canRetrySource(c, row.attempted_at) || (recovering(row) && c.editorial?.status === "held" && c.editorial.reason?.startsWith("Fonte integrale insufficiente"))) { c.sourceRetries = (c.sourceRetries ?? 0) + 1; delete c.editorial; }
       if (!c.editorial) {
+        if (!c.story.coverSource && c.story.publisherHost) c.story.coverSource = await resolvePublisherArticle(c.story.publisherHost, c.story.title);
         const context = c.story.coverSource ? await articleContext(c.story.coverSource, c.context) : c.context;
         if (!c.story.coverSource || context.length < 350) {
           c.editorial = { status: "held", reason: "Fonte integrale insufficiente: verifica redazionale necessaria" };
@@ -97,11 +104,14 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
       const chatUrl = editorialChatUrl();
       const approval = "Apri la chat e scrivi: OK pubblica " + row.id + ". Il link non pubblica automaticamente e non basta rispondere a questa email.";
       const approvalHtml = chatUrl ? '<p><a href="' + escape(chatUrl) + '" style="display:inline-block;background:#c40020;color:#ffffff;padding:14px 20px;border-radius:8px;font-weight:bold;text-decoration:none">Apri ChatGPT e dai l’OK</a></p><p>' + escape(approval) + '</p>' : "<p>Bozza privata: torna in chat e dai l’OK per pubblicarla.</p>";
-      const text = [e.title!, ...paragraphs, "Fonte: " + c.story.source, c.story.coverSource!, "Pubblicazione fonte: " + c.story.date, "Bozza privata. Rispondi con il tuo OK in chat per pubblicare questo testo.", "ID: " + row.id, ...(chatUrl ? ["Apri ChatGPT e dai l’OK: " + chatUrl, approval] : [])].join("\n\n");
+      const delayed = checkedAt - Date.parse(c.story.date) > newsWindowMs;
+      const dateLabel = (value: string) => new Intl.DateTimeFormat("it-IT", {timeZone:"Europe/Rome",dateStyle:"short",timeStyle:"short"}).format(new Date(value));
+      const timing = "Pubblicazione fonte: " + dateLabel(c.story.date) + " (Roma). " + (c.discoveredAt ? "Prima rilevazione: " + dateLabel(c.discoveredAt) + ". " : "") + "Recupero bozza: " + dateLabel(new Date(checkedAt).toISOString()) + "." + (delayed ? " Notizia della giornata recuperata in ritardo; non è un’ultimissima." : "");
+      const text = [e.title!, ...paragraphs, "Fonte: " + c.story.source, c.story.coverSource!, timing, "Bozza privata. Rispondi con il tuo OK in chat per pubblicare questo testo.", "ID: " + row.id, ...(chatUrl ? ["Apri ChatGPT e dai l’OK: " + chatUrl, approval] : [])].join("\n\n");
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST", signal: AbortSignal.timeout(8000),
         headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json", "Idempotency-Key": "ac1899-draft-" + row.id + "-" + e.version },
-        body: JSON.stringify({ from: "AC1899 Redazione <noreply@ac1899.it>", to: [recipient], subject: (recovering(row) ? "[BOZZA RECUPERATA DA APPROVARE] " : "[BOZZA DA APPROVARE] ") + e.title, text, html: "<h1>" + escape(e.title!) + "</h1>" + paragraphs.map(p=>"<p>"+escape(p)+"</p>").join("") + "<p>Fonte: " + escape(c.story.source) + " — <a href=\"" + escape(c.story.coverSource!) + "\">Articolo originale</a></p>" + approvalHtml + "<p>ID: " + escape(row.id) + "</p>" }),
+        body: JSON.stringify({ from: "AC1899 Redazione <noreply@ac1899.it>", to: [recipient], subject: (recovering(row) || delayed ? "[BOZZA RECUPERATA DA APPROVARE] " : "[BOZZA DA APPROVARE] ") + e.title, text, html: "<h1>" + escape(e.title!) + "</h1>" + paragraphs.map(p=>"<p>"+escape(p)+"</p>").join("") + "<p>Fonte: " + escape(c.story.source) + " — <a href=\"" + escape(c.story.coverSource!) + "\">Articolo originale</a></p>" + "<p>" + escape(timing) + "</p>" + approvalHtml + "<p>ID: " + escape(row.id) + "</p>" }),
       });
       if (!response.ok) throw new Error("Invio bozze HTTP " + response.status);
       e.sentAt = new Date().toISOString();
