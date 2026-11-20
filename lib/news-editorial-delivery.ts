@@ -44,7 +44,11 @@ export async function deliverEditorialDrafts() {
   const pending = (queue.data ?? []).filter(row => {
     const c = row.candidate as Candidate;
     return !(c.story.source === "Pianeta Milan" && pianetaSent >= 2) && !known.has(row.id) && (!c.editorial || canRetrySource(c, row.attempted_at) || (c.editorial.status === "ready" && !c.editorial.sentAt));
-  }).sort((a,b) => (b.candidate as Candidate).story.date.localeCompare((a.candidate as Candidate).story.date));
+  }).sort((a,b) => {
+    const priority = (candidate: Candidate) => candidate.story.edition === "Estero" && !!candidate.story.coverSource ? 1 : 0;
+    return priority(b.candidate as Candidate) - priority(a.candidate as Candidate) ||
+      (b.candidate as Candidate).story.date.localeCompare((a.candidate as Candidate).story.date);
+  });
   const result = { pending: pending.length, drafted: 0, sent: 0, held: 0, duplicates: 0, failed: 0, mailConfigured: !!process.env.RESEND_API_KEY && !!recipient };
   const deadline = Date.now() + 35000;
   for (const row of pending.slice(0,4)) {

@@ -12,6 +12,7 @@ async function run(failHost){
  if(n==='./player-news-sources')return playerExports;
  if(n==='./milan-squad')return {milanSquad:[]};
  if(n==='./acmilan-news')return {getOfficialMilanNews:async()=>[]};
+ if(n==='./article-text')return {extractArticleText:()=>''};
  if(n==='./api-football')return {getMilanLiveNews:async()=>[]};
  return require(n);
  },fetch:async url=>{const parsed=new URL(url);if(parsed.hostname==='news.google.com'){const q=parsed.searchParams.get('q');searches.push(q);if(failHost&&q.includes('site:'+failHost+' '))return {ok:false,status:503};}return {ok:true,text:async()=>'<rss><channel></channel></rss>'};}});

@@ -216,6 +216,10 @@ async function generateOfficialBriefs(checkedAt: number): Promise<NewsCandidate[
 }
 
 const feeds: { id: string; source: string; edition: "Italia" | "Estero"; url: string; host: string; limit: number; focused?: boolean }[] = [
+  { id: "abola", source: "A Bola", edition: "Estero", url: "https://www.abola.pt/rss-articles.xml", host: "www.abola.pt", limit: 12 },
+  { id: "record", source: "Record", edition: "Estero", url: "https://www.record.pt/rss/", host: "www.record.pt", limit: 12 },
+  { id: "lequipe", source: "L’Équipe", edition: "Estero", url: "https://dwh.lequipe.fr/api/edito/rss?path=/Football/", host: "www.lequipe.fr", limit: 12 },
+  { id: "footmercato", source: "Foot Mercato", edition: "Estero", url: "https://www.footmercato.net/flux-rss", host: "www.footmercato.net", limit: 12 },
   { id: "milannews", source: "MilanNews", edition: "Italia", url: "https://www.milannews.it/rss", host: "www.milannews.it", limit: 12, focused: true },
   { id: "tmw", source: "TuttoMercatoWeb", edition: "Italia", url: "https://www.tuttomercatoweb.com/rss", host: "www.tuttomercatoweb.com", limit: 12 },
   { id: "pianetamilan", source: "Pianeta Milan", edition: "Italia", url: "https://www.pianetamilan.it/feed/", host: "www.pianetamilan.it", limit: 12, focused: true },
