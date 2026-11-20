@@ -14,11 +14,11 @@ function editorialChatUrl(): string | null {
   } catch { return null; }
 }
 const escape = (s: string) => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
-type Editorial = { status: "ready" | "held" | "duplicate"; title?: string; body?: string[]; reason?: string; version?: string; sentAt?: string };
+type Editorial = { status: "ready" | "held" | "duplicate"; title?: string; body?: string[]; reason?: string; version?: string; sentAt?: string; verificationNotifiedAt?: string };
 type Candidate = { story: LocalNews; context: string; editorial?: Editorial; sourceRetries?: number };
 
 // Private drafts only. This worker has no archive INSERT or publishing path.
-export async function deliverEditorialDrafts(checkedAt = Date.now()) {
+export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds: string[] = []) {
   const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
   const [queue, archive] = await Promise.all([
     client.from("ac1899_news_queue").select("id,candidate,attempted_at").order("attempted_at", { ascending: true, nullsFirst: true }).limit(200),
@@ -36,28 +36,35 @@ export async function deliverEditorialDrafts(checkedAt = Date.now()) {
   // Editorial choice: at most two Pianeta Milan drafts emailed per Rome day.
   let pianetaSent = (queue.data ?? []).filter(row => {
     const candidate = row.candidate as Candidate;
-    return candidate.story.source === "Pianeta Milan" && candidate.editorial?.sentAt && day(candidate.editorial.sentAt) === today;
+    return candidate.story.source === "Pianeta Milan" && (candidate.editorial?.sentAt || candidate.editorial?.verificationNotifiedAt) && day(candidate.editorial.sentAt || candidate.editorial.verificationNotifiedAt!) === today;
   }).length;
+  // Explicit, authenticated recovery only: retain source time and never label it as breaking news.
+  const recovery = new Set(recoverIds.slice(0, 4));
+  const recovering = (row: { id: string; candidate: unknown }) => {
+    const c = row.candidate as Candidate;
+    return recovery.has(row.id) && Number.isFinite(Date.parse(c.story.date)) &&
+      Date.parse(c.story.date) <= checkedAt && day(c.story.date) === day(new Date(checkedAt).toISOString());
+  };
   const canRetrySource = (c: Candidate, attempted: string | null) => c.editorial?.status === "held" &&
     c.editorial.reason?.startsWith("Fonte integrale insufficiente") && !!c.story.coverSource &&
     /\b(milannews\.it|tuttomercatoweb\.com)\//.test(c.story.coverSource) &&
     (c.sourceRetries ?? 0) < 2 && (!attempted || Date.now() - Date.parse(attempted) > 10 * 60 * 1000);
   const pending = (queue.data ?? []).filter(row => {
     const c = row.candidate as Candidate;
-    return isCurrentNewsWindow(c.story.date, checkedAt) && !(c.story.source === "Pianeta Milan" && pianetaSent >= 2) && !known.has(row.id) && (!c.editorial || canRetrySource(c, row.attempted_at) || (c.editorial.status === "ready" && !c.editorial.sentAt));
+    return (isCurrentNewsWindow(c.story.date, checkedAt) || recovering(row)) && !(c.story.source === "Pianeta Milan" && pianetaSent >= 2) && !known.has(row.id) && (!c.editorial || canRetrySource(c, row.attempted_at) || (c.editorial.status === "ready" && !c.editorial.sentAt) || (c.editorial.status === "held" && c.editorial.reason?.startsWith("Fonte integrale insufficiente") && !c.editorial.verificationNotifiedAt));
   }).sort((a,b) => {
     const priority = (candidate: Candidate) => (candidate.story.edition === "Estero" || isForeignNewsSource(candidate.story.source)) && !!candidate.story.coverSource ? 1 : 0;
     return priority(b.candidate as Candidate) - priority(a.candidate as Candidate) ||
       (b.candidate as Candidate).story.date.localeCompare((a.candidate as Candidate).story.date);
   });
-  const result = { pending: pending.length, drafted: 0, sent: 0, held: 0, duplicates: 0, failed: 0, mailConfigured: !!process.env.RESEND_API_KEY && !!recipient };
+  const result = { pending: pending.length, drafted: 0, sent: 0, held: 0, duplicates: 0, failed: 0, notified: 0, mailConfigured: !!process.env.RESEND_API_KEY && !!recipient };
   const deadline = Date.now() + 35000;
   for (const row of pending.slice(0,4)) {
     if (Date.now() > deadline) break;
     const c = row.candidate as Candidate;
     if (c.story.source === "Pianeta Milan" && pianetaSent >= 2) continue;
     try {
-      if (canRetrySource(c, row.attempted_at)) { c.sourceRetries = (c.sourceRetries ?? 0) + 1; delete c.editorial; }
+      if (canRetrySource(c, row.attempted_at) || (recovering(row) && c.editorial?.status === "held" && c.editorial.reason?.startsWith("Fonte integrale insufficiente"))) { c.sourceRetries = (c.sourceRetries ?? 0) + 1; delete c.editorial; }
       if (!c.editorial) {
         const context = c.story.coverSource ? await articleContext(c.story.coverSource, c.context) : c.context;
         if (!c.story.coverSource || context.length < 350) {
@@ -76,6 +83,25 @@ export async function deliverEditorialDrafts(checkedAt = Date.now()) {
         if (saved.error) throw saved.error;
       }
       const e = c.editorial;
+      if (e?.status === "held" && e.reason?.startsWith("Fonte integrale insufficiente") && !e.verificationNotifiedAt) {
+        if (!process.env.RESEND_API_KEY || !recipient) { result.failed++; continue; }
+        const chatUrl = editorialChatUrl();
+        const label = recovering(row) ? "RECUPERO SEGNALAZIONE DA VERIFICARE" : "SEGNALAZIONE DA VERIFICARE";
+        const note = "Il testo integrale non è stato recuperato. Questa è una segnalazione della fonte, non una bozza verificata e pronta da pubblicare. La pubblicazione richiede prima la verifica e poi il tuo OK sul testo completo.";
+        const lines = [label, c.story.title, "Fonte: " + c.story.source, "Pubblicazione fonte: " + c.story.date, note, ...(c.story.coverSource ? ["Articolo originale: " + c.story.coverSource] : []), "ID: " + row.id, ...(chatUrl ? ["Apri ChatGPT: " + chatUrl] : [])];
+        const response = await fetch("https://api.resend.com/emails", {
+          method: "POST", signal: AbortSignal.timeout(8000),
+          headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json", "Idempotency-Key": "ac1899-verification-" + row.id },
+          body: JSON.stringify({ from: "AC1899 Redazione <noreply@ac1899.it>", to: [recipient], subject: "[" + label + "] " + c.story.title, text: lines.join("\n\n"), html: lines.map(line => "<p>" + escape(line) + "</p>").join("") + (chatUrl ? '<p><a href="' + escape(chatUrl) + '">Apri ChatGPT</a></p>' : "") }),
+        });
+        if (!response.ok) throw new Error("Invio segnalazione HTTP " + response.status);
+        e.verificationNotifiedAt = new Date().toISOString();
+        const saved = await client.from("ac1899_news_queue").update({ candidate: c }).eq("id", row.id);
+        if (saved.error) throw saved.error;
+        result.notified++;
+        if (c.story.source === "Pianeta Milan") pianetaSent++;
+        continue;
+      }
       if (e?.status !== "ready" || e.sentAt) continue;
       const titleKey = (title: string) => title.normalize("NFKD").toLocaleLowerCase("it").replace(/[^\p{L}\p{N}]/gu, "");
       const sameTitle = related.find(item => item.id !== row.id && titleKey(item.title) === titleKey(e.title!));
@@ -94,7 +120,7 @@ export async function deliverEditorialDrafts(checkedAt = Date.now()) {
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST", signal: AbortSignal.timeout(8000),
         headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json", "Idempotency-Key": "ac1899-draft-" + row.id + "-" + e.version },
-        body: JSON.stringify({ from: "AC1899 Redazione <noreply@ac1899.it>", to: [recipient], subject: "[BOZZA DA APPROVARE] " + e.title, text, html: "<h1>" + escape(e.title!) + "</h1>" + paragraphs.map(p=>"<p>"+escape(p)+"</p>").join("") + "<p>Fonte: " + escape(c.story.source) + " — <a href=\"" + escape(c.story.coverSource!) + "\">Articolo originale</a></p>" + approvalHtml + "<p>ID: " + escape(row.id) + "</p>" }),
+        body: JSON.stringify({ from: "AC1899 Redazione <noreply@ac1899.it>", to: [recipient], subject: (recovering(row) ? "[BOZZA RECUPERATA DA APPROVARE] " : "[BOZZA DA APPROVARE] ") + e.title, text, html: "<h1>" + escape(e.title!) + "</h1>" + paragraphs.map(p=>"<p>"+escape(p)+"</p>").join("") + "<p>Fonte: " + escape(c.story.source) + " — <a href=\"" + escape(c.story.coverSource!) + "\">Articolo originale</a></p>" + approvalHtml + "<p>ID: " + escape(row.id) + "</p>" }),
       });
       if (!response.ok) throw new Error("Invio bozze HTTP " + response.status);
       e.sentAt = new Date().toISOString();

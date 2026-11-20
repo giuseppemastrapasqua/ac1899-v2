@@ -182,7 +182,7 @@ export async function articleContext(url: string, fallback: string): Promise<str
   const allowed = clubOutlets.some(([host]) => matchesHost(host)) || playerNewsSources.some(group => group.outlets.some(([host]) => matchesHost(host)));
   if (!parsed || parsed.protocol !== "https:" || !allowed) return fallback;
   try {
-    const response = await fetch(url, { next: { revalidate: 300 }, signal: AbortSignal.timeout(4500), redirect: "error" });
+    const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(4500), redirect: "error" });
     if (!response.ok) return fallback;
     const html = (await response.text()).slice(0, 1500000);
     const paragraphs = extractArticleText(html);

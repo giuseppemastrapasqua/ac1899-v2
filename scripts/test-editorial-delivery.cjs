@@ -1,12 +1,13 @@
 const fs=require('fs'),vm=require('vm'),ts=require('typescript'),assert=require('node:assert/strict');
 const source=ts.transpileModule(fs.readFileSync('lib/news-editorial-delivery.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const freshExports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/news-freshness.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:freshExports,Intl,Date});
-async function run({key=true,fail=false,duplicate=false,sent=false,age=60000}={}) {
+async function run({key=true,fail=false,duplicate=false,sent=false,age=60000,held=false,notified=false,recover=false}={}) {
  const row={id:'candidate',candidate:{story:{id:'candidate',title:'Milan nuova notizia',date:new Date(Date.now()-age).toISOString(),source:'Sky Sport',coverSource:'https://sport.sky.it/article',body:[]},context:'x'.repeat(600),...(sent?{editorial:{status:'ready',title:'Testo',body:['Testo articolo verificato'],version:'abc',sentAt:'2026-11-19'}}:{})}};
+ if(held) { row.candidate.context='short'; row.candidate.editorial={status:'held',reason:'Fonte integrale insufficiente: verifica redazionale necessaria',...(notified?{verificationNotifiedAt:new Date().toISOString()}:{})}; }
  let emails=0,writes=[];
  function query(table){return {select(){return this},order(){return this},limit(){return Promise.resolve({data:table==='ac1899_news_queue'?[row]:[],error:null})},update(payload){return {eq:async()=>{writes.push(payload);return {error:null}}}}}}
  const exports={};vm.runInNewContext(source,{exports,require:n=>n==='@supabase/supabase-js'?{createClient:()=>({from:query})}:n==='./news-freshness'?freshExports:n==='./local-news'?{isForeignNewsSource:()=>false,articleContext:async(u,c)=>c,generateBrief:async()=>duplicate?{duplicateOf:'existing'}:{title:'Titolo originale',body:['Paragrafo originale sufficientemente completo.']}}:require(n),process:{env:{NEXT_PUBLIC_SUPABASE_URL:'https://test.invalid',SUPABASE_SERVICE_ROLE_KEY:'test',AC1899_EDITORIAL_EMAIL:'editor@example.com',...(key?{RESEND_API_KEY:'test'}:{})}},console:{error(){}},AbortSignal,fetch:async(url,init)=>{emails++;assert.ok(init.headers['Idempotency-Key']);assert.equal(JSON.parse(init.body).to[0],'editor@example.com');return {ok:!fail,status:fail?500:200}}});
- const result=await exports.deliverEditorialDrafts();return {result,emails,writes,row};
+ const result=await exports.deliverEditorialDrafts(Date.now(),recover?[row.id]:[]);return {result,emails,writes,row};
 }
 (async()=>{
  let r=await run();assert.equal(r.result.sent,1);assert.ok(r.row.candidate.editorial.sentAt);
@@ -14,5 +15,10 @@ async function run({key=true,fail=false,duplicate=false,sent=false,age=60000}={}
  r=await run({key:false});assert.equal(r.emails,0);assert.equal(r.result.mailConfigured,false);
  r=await run({duplicate:true});assert.equal(r.emails,0);assert.equal(r.result.duplicates,1);
  r=await run({sent:true});assert.equal(r.emails,0);r=await run({age:6*60*1000});assert.equal(r.emails,0);assert.equal(r.result.pending,0);r=await run({age:-60000});assert.equal(r.emails,0);
- console.log('7 checks passed: delivery, retry, missing key, duplicates, already sent; no archive writes.');
+ r=await run({held:true});assert.equal(r.result.notified,1);assert.equal(r.result.sent,0);assert.ok(r.row.candidate.editorial.verificationNotifiedAt);
+ r=await run({held:true,notified:true});assert.equal(r.emails,0);
+ r=await run({held:true,fail:true});assert.equal(r.result.failed,1);assert.equal(r.row.candidate.editorial.verificationNotifiedAt,undefined);
+ r=await run({held:true,age:6*60*1000});assert.equal(r.emails,0);
+ r=await run({held:true,age:6*60*1000,recover:true});assert.equal(r.result.notified,1);
+ console.log('12 checks passed: delivery, retry, missing key, duplicates, already sent; no archive writes.');
 })().catch(e=>{console.error(e);process.exit(1)});

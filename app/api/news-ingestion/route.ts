@@ -13,9 +13,11 @@ export async function POST(request: Request) {
     return Response.json({ ok: false }, { status: 401 });
   }
   try {
+    const body = await request.json().catch(() => ({}));
+    const recoverIds: string[] = Array.isArray(body.recoverIds) ? body.recoverIds.filter((id: unknown): id is string => typeof id === "string" && id.length < 150).slice(0, 4) : [];
     let report: IngestionReport | undefined;
     const stories = await getLocalNews({ ingest: true, onReport: value => { report = value; } });
-    const delivery = await deliverEditorialDrafts(report ? Date.parse(report.checkedAt) : Date.now());
+    const delivery = await deliverEditorialDrafts(report ? Date.parse(report.checkedAt) : Date.now(), recoverIds);
     return Response.json({ ok: !!report?.rewriteConfigured && report.failed === 0 && delivery.failed === 0 && delivery.mailConfigured, archiveEntries: stories.length, report, delivery }, { status: delivery.failed || !delivery.mailConfigured ? 503 : 200 });
   } catch (error) {
     console.error("[ac1899-news] Controllo fallito", error instanceof Error ? error.message : "unknown");

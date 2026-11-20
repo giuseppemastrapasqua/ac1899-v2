@@ -15,7 +15,7 @@ export function extractArticleText(html: string): string {
   const safe = html.replace(/<(script|style|nav|aside)\b[^>]*>[\s\S]*?<\/\1>/gi, " ");
   let body = safe.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1];
   if (!body) {
-    const opening = /<div\b[^>]*(?:class=["'][^"']*\btext\s+mbottom\b[^"']*["']|itemprop=["']articleBody["'])[^>]*>/i.exec(safe);
+    const opening = /<div\b[^>]*(?:class=["'][^"']*\btext\s+(?:mbottom|lh-lg)\b[^"']*["']|itemprop=["']articleBody["'])[^>]*>/i.exec(safe);
     if (opening) {
       const start = opening.index + opening[0].length;
       const tail = safe.slice(start); let depth=1, end=tail.length;
