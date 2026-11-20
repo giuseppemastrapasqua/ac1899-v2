@@ -3,6 +3,15 @@ import { createHash } from "node:crypto";
 import { articleContext, generateBrief, type LocalNews } from "./local-news";
 
 const recipient = process.env.AC1899_EDITORIAL_EMAIL;
+function editorialChatUrl(): string | null {
+  try {
+    const url = new URL(process.env.AC1899_EDITORIAL_CHAT_URL || "");
+    // A private conversation link, never a public shared transcript.
+    return url.protocol === "https:" && url.hostname === "chatgpt.com" &&
+      !url.username && !url.password && /^\/(?:g\/[^/]+\/)?c\/[a-zA-Z0-9-]+$/.test(url.pathname)
+      ? url.href : null;
+  } catch { return null; }
+}
 const escape = (s: string) => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
 type Editorial = { status: "ready" | "held" | "duplicate"; title?: string; body?: string[]; reason?: string; version?: string; sentAt?: string };
 type Candidate = { story: LocalNews; context: string; editorial?: Editorial };
@@ -52,11 +61,14 @@ export async function deliverEditorialDrafts() {
       if (e?.status !== "ready" || e.sentAt) continue;
       if (!process.env.RESEND_API_KEY || !recipient) { result.failed++; continue; }
       const paragraphs = e.body!;
-      const text = [e.title!, ...paragraphs, "Fonte: " + c.story.source, c.story.coverSource!, "Pubblicazione fonte: " + c.story.date, "Bozza privata. Rispondi con il tuo OK in chat per pubblicare questo testo.", "ID: " + row.id].join("\n\n");
+      const chatUrl = editorialChatUrl();
+      const approval = "Apri la chat e scrivi: OK pubblica " + row.id + ". Il link non pubblica automaticamente e non basta rispondere a questa email.";
+      const approvalHtml = chatUrl ? '<p><a href="' + escape(chatUrl) + '" style="display:inline-block;background:#c40020;color:#ffffff;padding:14px 20px;border-radius:8px;font-weight:bold;text-decoration:none">Apri ChatGPT e dai l’OK</a></p><p>' + escape(approval) + '</p>' : "<p>Bozza privata: torna in chat e dai l’OK per pubblicarla.</p>";
+      const text = [e.title!, ...paragraphs, "Fonte: " + c.story.source, c.story.coverSource!, "Pubblicazione fonte: " + c.story.date, "Bozza privata. Rispondi con il tuo OK in chat per pubblicare questo testo.", "ID: " + row.id, ...(chatUrl ? ["Apri ChatGPT e dai l’OK: " + chatUrl, approval] : [])].join("\n\n");
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST", signal: AbortSignal.timeout(8000),
         headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json", "Idempotency-Key": "ac1899-draft-" + row.id + "-" + e.version },
-        body: JSON.stringify({ from: "AC1899 Redazione <noreply@ac1899.it>", to: [recipient], subject: "[BOZZA DA APPROVARE] " + e.title, text, html: "<h1>" + escape(e.title!) + "</h1>" + paragraphs.map(p=>"<p>"+escape(p)+"</p>").join("") + "<p>Fonte: " + escape(c.story.source) + " — <a href=\"" + escape(c.story.coverSource!) + "\">Articolo originale</a></p><p>Bozza privata: torna in chat e dai l’OK per pubblicarla.</p><p>ID: " + escape(row.id) + "</p>" }),
+        body: JSON.stringify({ from: "AC1899 Redazione <noreply@ac1899.it>", to: [recipient], subject: "[BOZZA DA APPROVARE] " + e.title, text, html: "<h1>" + escape(e.title!) + "</h1>" + paragraphs.map(p=>"<p>"+escape(p)+"</p>").join("") + "<p>Fonte: " + escape(c.story.source) + " — <a href=\"" + escape(c.story.coverSource!) + "\">Articolo originale</a></p>" + approvalHtml + "<p>ID: " + escape(row.id) + "</p>" }),
       });
       if (!response.ok) throw new Error("Invio bozze HTTP " + response.status);
       e.sentAt = new Date().toISOString();
