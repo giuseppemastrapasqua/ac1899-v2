@@ -30,15 +30,23 @@ export async function deliverEditorialDrafts() {
     const c = row.candidate as Candidate;
     if (c.editorial?.status === "ready") related.push({ id: row.id, title: c.editorial.title!, date: c.story.date, summary: c.editorial.body!.join(" ").slice(0,800) });
   }
+  const day = (date: string) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(new Date(date));
+  const today = day(new Date().toISOString());
+  // Editorial choice: at most two Pianeta Milan drafts emailed per Rome day.
+  let pianetaSent = (queue.data ?? []).filter(row => {
+    const candidate = row.candidate as Candidate;
+    return candidate.story.source === "Pianeta Milan" && candidate.editorial?.sentAt && day(candidate.editorial.sentAt) === today;
+  }).length;
   const pending = (queue.data ?? []).filter(row => {
     const c = row.candidate as Candidate;
-    return !known.has(row.id) && (!c.editorial || (c.editorial.status === "ready" && !c.editorial.sentAt));
+    return !(c.story.source === "Pianeta Milan" && pianetaSent >= 2) && !known.has(row.id) && (!c.editorial || (c.editorial.status === "ready" && !c.editorial.sentAt));
   }).sort((a,b) => (b.candidate as Candidate).story.date.localeCompare((a.candidate as Candidate).story.date));
   const result = { pending: pending.length, drafted: 0, sent: 0, held: 0, duplicates: 0, failed: 0, mailConfigured: !!process.env.RESEND_API_KEY && !!recipient };
   const deadline = Date.now() + 35000;
   for (const row of pending.slice(0,4)) {
     if (Date.now() > deadline) break;
     const c = row.candidate as Candidate;
+    if (c.story.source === "Pianeta Milan" && pianetaSent >= 2) continue;
     try {
       if (!c.editorial) {
         const context = c.story.coverSource ? await articleContext(c.story.coverSource, c.context) : c.context;
@@ -75,6 +83,7 @@ export async function deliverEditorialDrafts() {
       const saved = await client.from("ac1899_news_queue").update({ candidate: c }).eq("id",row.id);
       if (saved.error) throw saved.error;
       result.sent++;
+      if (c.story.source === "Pianeta Milan") pianetaSent++;
     } catch (error) { result.failed++; console.error("[ac1899-drafts]",row.id,error instanceof Error ? error.message : "failed"); }
   }
   return result;
