@@ -57,8 +57,8 @@
   .newsGrid > .newsCard:nth-child(n + 9) { display: none; }
 }
 
-/* Readable editorial of the day inside the dark opinion card. */
-.rabdo h3,.rabdo h3 a {color:#fff!important}
-.rabdo article>a {display:block}
-.rabdo article>a img {width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;border-radius:8px}
-.rabdo>p>a {color:#fff!important;text-decoration:underline}
+/* Compact news cards: keep the thumbnail beside and centered on the copy. */
+.sideNews article{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr);align-items:center}
+.sideNews article>a{align-self:center;height:auto;margin-bottom:0}
+.sideNews img,.sideNews figure{height:auto;aspect-ratio:4/3!important}
+@media(max-width:520px){.sideNews article{grid-template-columns:110px minmax(0,1fr)}}
