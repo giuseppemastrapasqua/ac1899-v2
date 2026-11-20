@@ -56,3 +56,9 @@
 @media (max-width: 767px) {
   .newsGrid > .newsCard:nth-child(n + 9) { display: none; }
 }
+
+/* Readable editorial of the day inside the dark opinion card. */
+.rabdo h3,.rabdo h3 a {color:#fff!important}
+.rabdo article>a {display:block}
+.rabdo article>a img {width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;border-radius:8px}
+.rabdo>p>a {color:#fff!important;text-decoration:underline}

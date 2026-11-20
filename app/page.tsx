@@ -106,8 +106,14 @@ export default async function Home() {
             <div className={styles.rabdoTop}><span className={styles.eyebrow}>LA MIA OPINIONE</span><span className={styles.signature} aria-hidden="true">R.</span></div>
             <h2 id="rabdo-title">Il punto<br />di Rabdo<span>.</span></h2>
             <p className={styles.rabdoClaim}>La mia lettura del Milan.<br />Ogni mattina, senza giri di parole.</p>
-            <p><Link href="/editoriali">TUTTI GLI EDITORIALI DI RABDO</Link></p>
-            <div>{rabdoEditorials.slice(0, 3).map(item => <p key={item.id}><Link href={"/news/" + item.id}>{item.title}</Link></p>)}</div>
+            {rabdoEditorials[0] && <article aria-label="Editoriale del giorno" style={{borderTop:"1px solid #555",paddingTop:18}}>
+              <p style={{fontSize:14,fontWeight:800}}>L’EDITORIALE DEL GIORNO · <time dateTime={rabdoEditorials[0].created_at}>{dateLabel(rabdoEditorials[0].created_at)}</time></p>
+              <Link href={"/news/" + rabdoEditorials[0].id} aria-label={"Leggi l’editoriale: " + rabdoEditorials[0].title}><NewsCover image={rabdoEditorials[0].image_url || undefined} title={rabdoEditorials[0].title} category="Editoriale" /></Link>
+              <h3 style={{fontSize:26,lineHeight:1.15,margin:"16px 0 10px"}}><Link href={"/news/" + rabdoEditorials[0].id}>{rabdoEditorials[0].title}</Link></h3>
+              <p>{rabdoEditorials[0].subtitle?.replace(/^Il punto di Rabdo\s*[·—–-]\s*/i, "")}</p>
+              <Link href={"/news/" + rabdoEditorials[0].id} style={{display:"inline-block",background:"#c40020",color:"white",padding:"12px 16px",borderRadius:7,fontWeight:800}}>Leggi l’editoriale</Link>
+            </article>}
+            <p style={{marginTop:22}}><Link href="/editoriali">Tutti gli editoriali precedenti</Link></p>
             <p className={styles.byline}>Rabdo <span>· AC1899</span></p>
           </section>
           <section className={styles.panel} aria-labelledby="situation-title"><span className={styles.eyebrow}>IL PUNTO SULLA SQUADRA</span><h2 id="situation-title">Situazione Milan</h2>
