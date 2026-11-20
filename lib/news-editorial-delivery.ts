@@ -1,6 +1,7 @@
+import { isCurrentNewsWindow } from "./news-freshness";
 import { createClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
-import { articleContext, generateBrief, type LocalNews } from "./local-news";
+import { articleContext, generateBrief, isForeignNewsSource, type LocalNews } from "./local-news";
 
 const recipient = process.env.AC1899_EDITORIAL_EMAIL;
 function editorialChatUrl(): string | null {
@@ -17,7 +18,7 @@ type Editorial = { status: "ready" | "held" | "duplicate"; title?: string; body?
 type Candidate = { story: LocalNews; context: string; editorial?: Editorial; sourceRetries?: number };
 
 // Private drafts only. This worker has no archive INSERT or publishing path.
-export async function deliverEditorialDrafts() {
+export async function deliverEditorialDrafts(checkedAt = Date.now()) {
   const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
   const [queue, archive] = await Promise.all([
     client.from("ac1899_news_queue").select("id,candidate,attempted_at").order("attempted_at", { ascending: true, nullsFirst: true }).limit(200),
@@ -43,9 +44,9 @@ export async function deliverEditorialDrafts() {
     (c.sourceRetries ?? 0) < 2 && (!attempted || Date.now() - Date.parse(attempted) > 10 * 60 * 1000);
   const pending = (queue.data ?? []).filter(row => {
     const c = row.candidate as Candidate;
-    return !(c.story.source === "Pianeta Milan" && pianetaSent >= 2) && !known.has(row.id) && (!c.editorial || canRetrySource(c, row.attempted_at) || (c.editorial.status === "ready" && !c.editorial.sentAt));
+    return isCurrentNewsWindow(c.story.date, checkedAt) && !(c.story.source === "Pianeta Milan" && pianetaSent >= 2) && !known.has(row.id) && (!c.editorial || canRetrySource(c, row.attempted_at) || (c.editorial.status === "ready" && !c.editorial.sentAt));
   }).sort((a,b) => {
-    const priority = (candidate: Candidate) => candidate.story.edition === "Estero" && !!candidate.story.coverSource ? 1 : 0;
+    const priority = (candidate: Candidate) => (candidate.story.edition === "Estero" || isForeignNewsSource(candidate.story.source)) && !!candidate.story.coverSource ? 1 : 0;
     return priority(b.candidate as Candidate) - priority(a.candidate as Candidate) ||
       (b.candidate as Candidate).story.date.localeCompare((a.candidate as Candidate).story.date);
   });

@@ -1,3 +1,4 @@
+import { isCurrentNewsWindow, newsWindowMs } from "./news-freshness";
 import { extractArticleText } from "./article-text";
 import { createClient } from "@supabase/supabase-js";
 import { getMilanLiveNews } from "./api-football";
@@ -157,10 +158,10 @@ function rssField(item: string, name: string) {
     .replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 }
 
-const acquisitionWindowMs = 10 * 60 * 1000;
+const acquisitionWindowMs = newsWindowMs;
 
 function isFreshPublication(publishedAt: number, checkedAt: number) {
-  return Number.isFinite(publishedAt) && publishedAt <= checkedAt && publishedAt > checkedAt - acquisitionWindowMs;
+  return isCurrentNewsWindow(publishedAt, checkedAt);
 }
 
 function officialPublishedAt(html: string) {
@@ -305,6 +306,12 @@ const clubOutlets = [
   ["hns.family", "HNS"],
   ["bbc.com", "BBC Sport"],
 ] as const;
+
+const foreignNewsSources = new Set<string>([
+  ...clubOutlets.filter(([host]) => !host.endsWith(".it") && host !== "acmilan.com").map(([,source]) => source),
+  ...playerNewsSources.flatMap(group => group.outlets.map(([,source]) => source)),
+]);
+export function isForeignNewsSource(source:string) { return foreignNewsSources.has(source); }
 
 const allowedArchiveSources = new Set<string>([
   "TransferFeed.com",

@@ -12,6 +12,7 @@ async function run(failHost){
  if(n==='./player-news-sources')return playerExports;
  if(n==='./milan-squad')return {milanSquad:[]};
  if(n==='./acmilan-news')return {getOfficialMilanNews:async()=>[]};
+ if(n==='./news-freshness')return {newsWindowMs:300000,isCurrentNewsWindow:()=>false};
  if(n==='./article-text')return {extractArticleText:()=>''};
  if(n==='./api-football')return {getMilanLiveNews:async()=>[]};
  return require(n);

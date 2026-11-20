@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   try {
     let report: IngestionReport | undefined;
     const stories = await getLocalNews({ ingest: true, onReport: value => { report = value; } });
-    const delivery = await deliverEditorialDrafts();
+    const delivery = await deliverEditorialDrafts(report ? Date.parse(report.checkedAt) : Date.now());
     return Response.json({ ok: !!report?.rewriteConfigured && report.failed === 0 && delivery.failed === 0 && delivery.mailConfigured, archiveEntries: stories.length, report, delivery }, { status: delivery.failed || !delivery.mailConfigured ? 503 : 200 });
   } catch (error) {
     console.error("[ac1899-news] Controllo fallito", error instanceof Error ? error.message : "unknown");
