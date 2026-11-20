@@ -400,3 +400,19 @@ h1, h2, h3, h4, h5, h6 { font-family: "Outfit", Arial, sans-serif !important; fo
 .ac1899-home .account-form input:focus-visible { outline: 2px solid #c40020; outline-offset: 2px; }
 .ac1899-home .account-form .account-primary { background: #b00012; color: #fff !important; }
 body:has(.ac1899-home) .site-navbar .site-nav-signup { color: #fff !important; }
+
+/* Keep cover lettering centred even when home card rules use display:block. */
+.editorial-cover .editorial-cover-copy {
+  position: absolute;
+  top: 50%;
+  left: 6%;
+  transform: translateY(-50%);
+  width: 85%;
+  padding: 0;
+  box-sizing: border-box;
+}
+.editorial-cover .editorial-cover-title {
+  text-transform: uppercase;
+  font-size: clamp(.63rem, 5.3cqw, 2.75rem);
+  -webkit-line-clamp: 4;
+}
