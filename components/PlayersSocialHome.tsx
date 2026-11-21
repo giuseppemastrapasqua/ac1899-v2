@@ -1,10 +1,9 @@
 import Link from "next/link";
-import {getPlayerSocialPosts} from "../lib/player-social";
-import PlayerSocialCard from "./PlayerSocialCard";
-import styles from "../app/social-giocatori/social.module.css";
-export default async function PlayersSocialHome() {
- let posts: Awaited<ReturnType<typeof getPlayerSocialPosts>>["posts"] = [];
- let unavailable=false;
- try { ({posts}=await getPlayerSocialPosts({featured:true,limit:3})); } catch { unavailable=true; }
- return <section className={styles.section} aria-labelledby="players-social-title"><header className={styles.heading}><div><span className={styles.eyebrow}>LE VOCI DEI PROTAGONISTI</span><h2 id="players-social-title">Il Milan sui social</h2><p className={styles.intro}>Allenamenti, emozioni e messaggi dei calciatori. I post scelti dalla redazione.</p></div><Link href="/social-giocatori">Vedi tutti i post</Link></header>{posts.length?<div className={styles.grid}>{posts.map(post=><PlayerSocialCard key={post.id} post={post}/>)}</div>:<div className={styles.empty}><h3>{unavailable?"Post momentaneamente non disponibili":"Le voci rossonere, in un solo posto"}</h3><p>{unavailable?"Riprova tra poco per leggere la selezione dei calciatori.":"Qui troverai i post dei calciatori selezionati per la community, sempre con il collegamento originale."}</p><Link className={styles.more} href="/social-giocatori">Esplora lo spazio social</Link></div>}</section>;
+import {getFanArticles,type FanArticle} from "../lib/fan-articles";
+import FanArticleCard from "./FanArticleCard";
+import styles from "../app/milan-sui-social/fans.module.css";
+export default async function PlayersSocialHome(){
+ let articles:FanArticle[]=[];let unavailable=false;
+ try{({articles}=await getFanArticles(1,3));}catch{unavailable=true;}
+ return <section className={styles.section} aria-labelledby="fans-title"><header className={styles.heading}><div><span className={styles.eyebrow}>LA VOCE DEI TIFOSI</span><h2 id="fans-title">Il Milan sui social</h2><p className={styles.intro}>Opinioni, storie e analisi dei tifosi. I contributi scelti da Rabdo.</p></div><Link className={styles.more} href="/milan-sui-social">Tutti gli articoli</Link></header>{articles.length?<div className={styles.grid}>{articles.map(article=><FanArticleCard key={article.id} article={article}/>)}</div>:<div className={styles.empty}><h3>{unavailable?"Articoli momentaneamente non disponibili":"La tua passione, le vostre storie"}</h3><p>{unavailable?"Riprova tra poco per leggere i contributi della community.":"Uno spazio per i tifosi invitati da Rabdo. Ogni articolo viene letto e approvato prima di arrivare qui."}</p><Link className={styles.more} href="/milan-sui-social">Scopri lo spazio dei tifosi</Link></div>}</section>;
 }

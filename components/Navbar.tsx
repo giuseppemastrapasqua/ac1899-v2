@@ -18,7 +18,7 @@ export default function Navbar() {
     { label: "Femminile", href: "/milan-femminile" },
     { label: "News", href: "/news" },
     { label: "Editoriali di Rabdo", href: "/editoriali" },
-    { label: "Social calciatori", href: "/social-giocatori" },
+    { label: "Il Milan sui social", href: "/milan-sui-social" },
     { label: "Campionato", href: "/campionato" },
     { label: "Match Analyst AI", href: "/campionato/analisi" },
     { label: "MVP", href: "/mvp-del-mese" },

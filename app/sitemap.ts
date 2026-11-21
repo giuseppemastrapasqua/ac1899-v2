@@ -22,5 +22,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const social = await supabase.from("ac1899_player_social").select("id,published_at,updated_at").eq("status","published").lte("published_at",new Date().toISOString());
   if(social.error) throw new Error("Sitemap: lettura post social non riuscita");
   for(const post of social.data??[]) urls.push({url:siteUrl+"/social-giocatori/"+post.id,lastModified:new Date(post.updated_at)});
+  for(let offset=0;;offset+=500){
+    const fans=await supabase.from("ac1899_fan_published").select("id,updated_at").order("id").range(offset,offset+499);
+    if(fans.error)throw new Error("Sitemap: lettura articoli dei tifosi non riuscita");
+    for(const article of fans.data??[])urls.push({url:siteUrl+"/milan-sui-social/"+article.id,lastModified:new Date(article.updated_at)});
+    if(!fans.data||fans.data.length<500)break;
+  }
   return [...new Map(urls.map(entry => [entry.url, entry])).values()];
 }

@@ -117,7 +117,7 @@ export default function AdminPage() {
 
   const cards = [
     { title: "Portafoglio notizie", text: "Tutte le proposte raccolte oggi, fonti estere, bozze e verifiche in un unico posto.", href: "/admin/redazione" },
-    { title: "Social dei calciatori", text: "Seleziona i post dei giocatori, prepara bozze e scegli i contenuti in home.", href: "/admin/social-giocatori" },
+    { title: "Il Milan sui social · Tifosi", text: "Invita gli autori, leggi i contributi e approva gli articoli prima della pubblicazione.", href: "/admin/tifosi" },
     {
       title: "📰 Gestione News",
       text: "Crea, modifica ed elimina articoli con immagini e news in evidenza.",
