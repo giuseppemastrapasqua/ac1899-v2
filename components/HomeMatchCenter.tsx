@@ -1,15 +1,7 @@
 import GenoaMilanReport from "./GenoaMilanReport";
 import MatchCard, { type MatchTeam } from "./MatchCard";
-import StandingsTable from "./StandingsTable";
-import { serieA, type StandingRow } from "../lib/home-standings";
-import { getMilanFixtures, getSerieAStandings } from "../lib/api-football";
-
-type Standing = {
-  rank: number;
-  points: number;
-  team: { id: number; name: string };
-  all: { played: number; win: number; draw: number; lose: number; goals: { for: number; against: number } };
-};
+import SerieALive from "./SerieALive";
+import { getSerieAFeed } from "../lib/serie-a-feed";
 
 type Fixture = {
   fixture: { date: string; venue?: { name?: string }; status: { short: string } };
@@ -46,22 +38,10 @@ function fixtureDate(date: string) {
 }
 
 export default async function HomeMatchCenter() {
-  const [tableResult, fixturesResult] = await Promise.allSettled([getSerieAStandings(), getMilanFixtures()]);
-  const liveTable: Standing[] = tableResult.status === "fulfilled"
-    ? tableResult.value?.response?.[0]?.league?.standings?.[0] ?? [] : [];
-  const liveMilan = liveTable.find(row => row.team.id === 489 && row.all?.played >= 11 && row.all.goals);
-  const rows: StandingRow[] = liveMilan && liveTable.length === 20 && liveTable.every(row => row.all?.goals)
-    ? liveTable.map(row => [row.rank, row.team.id === 489 ? "AC Milan" : row.team.name, row.points,
-        row.all.played, row.all.win, row.all.draw, row.all.lose, row.all.goals.for, row.all.goals.against])
-    : serieA;
-  const liveFixtures: Fixture[] = fixturesResult.status === "fulfilled" && Array.isArray(fixturesResult.value?.response)
-    ? fixturesResult.value.response.filter((match: Fixture) => match.league?.id === 135 && match.league.season === 2026) : [];
-  const sorted = [...liveFixtures].sort((a, b) => Date.parse(a.fixture.date) - Date.parse(b.fixture.date));
-  const last = sorted.findLast(match => ["FT", "AET", "PEN"].includes(match.fixture.status.short)
-    && match.goals.home !== null && match.goals.away !== null && Date.parse(match.fixture.date) >= Date.parse(officialFixtures[0].fixture.date))
-    ?? officialFixtures[0];
-  const season = tableResult.status === "fulfilled" && liveMilan
-    ? tableResult.value?.response?.[0]?.league?.season ?? 2026 : 2026;
+  const feed = await getSerieAFeed();
+  const recent = feed.matches.findLast(m => m.finished && (m.home === "AC Milan" || m.away === "AC Milan"));
+  const last: Fixture = recent ? { fixture: { date: recent.date, status: { short: "FT" } }, league: { id: 135, season: 2026 }, teams: { home: { name: recent.home }, away: { name: recent.away } }, goals: { home: recent.homeGoals, away: recent.awayGoals } } : officialFixtures[0];
+  const season = 2026;
 
   return (
     <section aria-labelledby="match-center-title">
@@ -125,10 +105,7 @@ export default async function HomeMatchCenter() {
       </div>
       </div>
       <div className={panel + " flex flex-col self-stretch md:col-span-2 xl:col-span-1 xl:row-span-2"}>
-        <h3 className="mb-1 text-xl font-bold">Classifica Serie A · 20 squadre</h3>
-        <p className="mb-3 text-sm text-gray-600">Serie A 2026/27</p>
-        <StandingsTable rows={rows} title="Classifica completa Serie A" expanded compact />
-        <p className="mt-auto pt-3 text-xs text-gray-400">{rows !== serieA ? "Dati di campionato da API-Football" : "Dati verificati al 15 novembre 2026"}</p>
+        <SerieALive initial={feed} />
       </div>
       </div>
     </section>

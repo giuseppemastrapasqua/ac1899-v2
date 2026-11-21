@@ -1,3 +1,5 @@
+import { getSerieAFeed } from "../lib/serie-a-feed";
+import SerieALive from "../components/SerieALive";
 import PlayersSocialHome from "../components/PlayersSocialHome";
 import { getRabdoEditorials } from "../lib/rabdo-editorials";
 import { isTestArticle } from "../lib/article-seo";
@@ -10,7 +12,7 @@ import ItalianTeamOfWeek from "../components/ItalianTeamOfWeek";
 import NewsletterBox from "../components/NewsletterBox";
 import { getOfficialMilanCover } from "../lib/acmilan-news";
 import { getLocalNews, localNewsHref } from "../lib/local-news";
-import { serieA, europaLeague } from "../lib/home-standings";
+import { europaLeague } from "../lib/home-standings";
 import { italianWonderkids } from "../lib/italian-wonderkids";
 import { milanSquad } from "../lib/milan-squad";
 import { sectionMetadata } from "../lib/site-seo";
@@ -72,7 +74,7 @@ export default async function Home() {
   const womenStories = sorted.filter(story => /femminil|women|rossoner[e]/i.test(story.title + " " + story.category)).slice(0, 3);
   const womenLead = womenStories[0];
   const womenImage = womenLead?.image || (womenLead?.coverSource ? await getOfficialMilanCover(womenLead.coverSource) : undefined);
-  const milan = serieA.find(row => row[1] === "AC Milan");
+  const leagueFeed = await getSerieAFeed();
   const europeanMilan = europaLeague.find(row => row[1] === "AC Milan");
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(new Date());
   return <main className={`ac1899-home ${styles.home}`}>
@@ -147,9 +149,10 @@ export default async function Home() {
       <UpcomingMatchCards today={today} />
       <SectionHeading title="Il campo, in breve" href="/campionato/analisi" label="Analisi e grafici completi" />
       <div className={styles.matchLayout}><MatchThreeNumbers /><div className={styles.competitions}>
-        <section className={styles.leagueCard}><span className={styles.eyebrow}>SERIE A · 2026/27</span><h3>La corsa in campionato</h3>{milan && <div className={styles.stats}><div><strong>{milan[0]}°</strong><span>Posizione</span></div><div><strong>{milan[2]}</strong><span>Punti</span></div><div><strong>{milan[3]}</strong><span>Partite</span></div></div>}<p>Dati presenti al 15 novembre 2026.</p><Link href="/campionato">Classifica e statistiche</Link></section>
+        <section className={styles.leagueCard}><span className={styles.eyebrow}>SERIE A · 2026/27</span><h3>La corsa in campionato</h3><SerieALive initial={leagueFeed} mode="summary" /><Link href="/campionato">Classifica e statistiche</Link></section>
         <section id="europa" className={styles.europeCard}><span className={styles.eyebrow}>EUROPA LEAGUE · 2026/27</span><h3>Il cammino europeo</h3>{europeanMilan && <div className={styles.stats}><div><strong>{europeanMilan[0]}°</strong><span>Posizione</span></div><div><strong>{europeanMilan[2]}</strong><span>Punti</span></div><div><strong>{europeanMilan[3]}</strong><span>Partite</span></div></div>}<p>Situazione dopo quattro giornate.</p><Link href="/europa-league">Risultati e prossimo avversario</Link></section>
       </div></div>
+      <section id="serie-a-oggi" className="mt-6 rounded-2xl bg-white p-4 text-gray-900 sm:p-6" aria-label="Risultati e classifica Serie A"><SerieALive initial={leagueFeed} /></section>
     </div></div>
     <div className={styles.wrap}>
       <section className={styles.topicSection} aria-label="Notizie per argomento">{topics.map(topic => {

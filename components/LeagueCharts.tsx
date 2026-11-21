@@ -1,6 +1,6 @@
-import { serieA } from "../lib/home-standings";
+import { type StandingRow } from "../lib/home-standings";
 
-export default function LeagueCharts() {
+export default function LeagueCharts({ rows: serieA }: { rows: StandingRow[] }) {
   const metrics = [
     { title: "Migliori attacchi", value: (row: typeof serieA[number]) => row[7], unit: "gol", order: -1 },
     { title: "Migliori difese", value: (row: typeof serieA[number]) => row[8], unit: "gol subiti", order: 1 },
