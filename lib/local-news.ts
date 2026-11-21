@@ -324,6 +324,7 @@ export function isForeignNewsSource(source:string) { return foreignNewsSources.h
 
 const allowedArchiveSources = new Set<string>([
   "TransferFeed.com",
+  "SassuoloNews",
   "4-4-2.ch",
   ...clubOutlets.map(([, name]) => name),
   ...playerNewsSources.flatMap(group => group.outlets.map(([, name]) => name)),
