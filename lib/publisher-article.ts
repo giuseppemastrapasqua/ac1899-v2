@@ -13,6 +13,19 @@ function titleMatches(a:string,b:string) {
  // Exact title match avoids mistaking related articles for the indexed story.
  return x.length>=20 && (x===y || (y.startsWith(x+" ") && y.length<=x.length+60));
 }
+export function publisherArticleLinks(html:string,host:string,matches:(title:string)=>boolean,limit=2) {
+ const links=new Map<string,{url:string;title:string}>();
+ for(const [,attrs,body] of html.matchAll(/<a\b([^>]*?)>([\s\S]*?)<\/a>/gi)) {
+  const href=attrs.match(/\bhref=["']([^"']+)["']/i)?.[1];if(!href)continue;
+  const title=plain(attrs.match(/\b(?:title|aria-label)=["']([^"']+)["']/i)?.[1] || body);
+  if(title.length<25 || title.length>240 || !matches(title))continue;
+  const url=publisherUrl(href,host);if(!url)continue;
+  // Navigation and topic pages have no source timestamp; never make candidates from them.
+  if(/\/(?:tag|tags|saber-mais|topic|topics|author|autori|search|ricerca)\//i.test(new URL(url).pathname))continue;
+  links.set(url,{url,title});if(links.size>=limit)break;
+ }
+ return [...links.values()];
+}
 export function findPublisherArticle(html:string,title:string,host:string,base="https://"+host+"/"):string|undefined {
  for(const [,item] of html.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) {
   const name=item.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1];

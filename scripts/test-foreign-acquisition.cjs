@@ -1,10 +1,12 @@
 const fs=require('fs'),vm=require('vm'),ts=require('typescript'),assert=require('node:assert/strict');
 const compile=p=>ts.transpileModule(fs.readFileSync(p,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const title='Milan prepara una nuova offerta per il centrocampista francese';const url='https://www.record.pt/futebol/milan-nuova-offerta';
-let rows=[],report;
-const fetch=async(input,opts)=>{assert.equal(opts.cache,'no-store');const u=new URL(input);let text='<rss></rss>';
+let rows=[],report,active=0,peak=0;const fallback=process.argv.includes('--fallback');
+const fetch=async(input,opts)=>{active++;peak=Math.max(peak,active);await new Promise(r=>setImmediate(r));active--;assert.equal(opts.cache,'no-store');const u=new URL(input);let text='<rss></rss>';
  if(u.hostname==='news.google.com' && u.searchParams.get('q').includes('site:record.pt '))text='<rss><item><title>'+title+' - Record</title><pubDate>'+new Date(Date.now()-60000).toUTCString()+'</pubDate><link>https://news.google.com/rss/articles/example</link><source url="https://www.record.pt">Record</source><description>Publisher description</description></item></rss>';
- if(u.hostname==='record.pt')text='<a href="'+url+'">'+title+'</a>';
+ if(fallback && u.hostname==='news.google.com' && u.searchParams.get('q').includes('site:record.pt '))return {ok:false,status:429,text:async()=>''};
+ if(u.hostname.replace(/^www\./,'')==='record.pt')text='<a href="'+url+'">'+title+'</a>';
+ if(fallback && u.hostname.replace(/^www\./,'')==='record.pt' && u.pathname!=='/')text='<meta property="article:published_time" content="'+new Date(Date.now()-60000).toISOString()+'"><article><p>Corpo verificato Milan.</p></article>';
  return {ok:true,status:200,text:async()=>text};
 };
 const publisher={};vm.runInNewContext(compile('lib/publisher-article.ts'),{exports:publisher,URL,AbortSignal,TextDecoder,fetch});
@@ -19,4 +21,4 @@ const exportsObject={};vm.runInNewContext(compile('lib/local-news.ts'),{exports:
  if(n==='./player-news-sources')return players;if(n==='./milan-squad')return {milanSquad:[]};
  if(n==='./acmilan-news')return {getOfficialMilanNews:async()=>[]};if(n==='./article-text')return {extractArticleText:()=>''};if(n==='./api-football')return {getMilanLiveNews:async()=>[]};return require(n);
 }});
-(async()=>{await exportsObject.getLocalNews({ingest:true,scanScope:"Tutte",onReport:r=>report=r});assert.equal(rows.length,1);const c=rows[0].candidate;assert.equal(c.story.coverSource,url);assert.equal(c.story.source,'Record');assert.equal(c.story.edition,'Estero');assert.equal(c.story.body.length,0);assert.equal(report.publishedIds.length,0);assert.equal(report.sourceChecks.find(x=>x.host==='record.pt').originalUrls,1);assert.equal(report.feedsRead,103);console.log('Foreign acquisition verified: indexed title -> exact publisher URL -> private queue, no publication; 103 reads including 16 direct RSS feeds.');})().catch(e=>{console.error(e);process.exit(1)});
+(async()=>{await exportsObject.getLocalNews({ingest:true,scanScope:"Tutte",onReport:r=>report=r});assert.equal(rows.length,1);assert.ok(peak<=12,'Acquisition exceeded concurrency bound: '+peak);if(fallback)assert.match(report.sourceChecks.find(x=>x.host==='record.pt').warning,/429/);const c=rows[0].candidate;assert.equal(c.story.coverSource,url);assert.equal(c.story.source,'Record');assert.equal(c.story.edition,'Estero');assert.equal(c.story.body.length,0);assert.equal(report.publishedIds.length,0);assert.equal(report.sourceChecks.find(x=>x.host==='record.pt').originalUrls,1);assert.equal(report.feedsRead,103);console.log((fallback?'Publisher fallback after index 429; ':'')+'Foreign acquisition verified: indexed title -> exact publisher URL -> private queue, no publication; 103 reads including 16 direct RSS feeds.');})().catch(e=>{console.error(e);process.exit(1)});

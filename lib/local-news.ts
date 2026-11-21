@@ -1,6 +1,6 @@
 import { newsScanScopeAt, type NewsScanScope } from "./news-scan-scope";
 import { isCurrentNewsWindow, newsWindowMs } from "./news-freshness";
-import { resolvePublisherArticle, readPublisherPage, readPublisherText } from "./publisher-article";
+import { resolvePublisherArticle, readPublisherPage, readPublisherText, publisherArticleLinks } from "./publisher-article";
 import { extractArticleText } from "./article-text";
 import { createClient } from "@supabase/supabase-js";
 import { getMilanLiveNews } from "./api-football";
@@ -317,7 +317,7 @@ const clubOutlets = [
 ] as const;
 
 const foreignNewsSources = new Set<string>([
-  ...clubOutlets.filter(([host]) => !host.endsWith(".it") && host !== "acmilan.com" && host !== "tuttomercatoweb.com").map(([,source]) => source),
+  ...clubOutlets.filter(([host]) => !host.endsWith(".it") && !["acmilan.com","tuttomercatoweb.com","tuttosport.com"].includes(host)).map(([,source]) => source),
   ...playerNewsSources.flatMap(group => group.outlets.map(([,source]) => source)),
 ]);
 export function isForeignNewsSource(source:string) { return foreignNewsSources.has(source); }
@@ -360,17 +360,40 @@ export function approvedSourceSearches() {
   }));
 }
 
-async function readIndexedNews({ query, locale, country, edition, category, sourceFor, matches, limit, checkedAt }: {
+async function readPublisherFallback(host:string,source:string,edition:NonNullable<LocalNews["edition"]>,category:string,matches:(title:string)=>boolean,checkedAt:number) {
+ const html=await readPublisherPage("https://"+host+"/",host);
+ if(!html)throw new Error("Pagina editore non disponibile");
+ const results=await Promise.allSettled(publisherArticleLinks(html,host,matches,2).map(async ({url,title})=>{
+  const page=await readPublisherPage(url,host);if(!page)return;
+  const date=officialPublishedAt(page);
+  if(!isFreshPublication(date,checkedAt))return;
+  const summary=extractArticleText(page);
+  return {id:"web-"+createHash("sha256").update(url).digest("hex").slice(0,18),title,source,edition,category,date:new Date(date).toISOString(),body:[],coverSource:url,publisherHost:host,summary};
+ }));
+ return results.flatMap(r=>r.status==="fulfilled" && r.value?[r.value]:[]);
+}
+
+async function readIndexedNews({ query, locale, country, edition, category, sourceFor, matches, limit, checkedAt, publisher }: {
   query: string; locale: string; country: string; edition: NonNullable<LocalNews["edition"]>;
   category: string; sourceFor: (host: string) => string | undefined; matches: (title: string) => boolean; limit: number; checkedAt: number;
+  publisher?: {host:string;source:string};
 }): Promise<(LocalNews & { summary: string })[]> {
   const params = new URLSearchParams({
     q: query, hl: locale, gl: country, ceid: country + ":" + locale.split("-")[0],
   });
-  const response = await fetch("https://news.google.com/rss/search?" + params, {
-    cache: "no-store", signal: AbortSignal.timeout(7500),
-  });
-  if (!response.ok) throw new Error("Indexed news feed returned HTTP " + response.status);
+  let response: Response;
+  try {
+    response = await fetch("https://news.google.com/rss/search?" + params, {
+      cache: "no-store", signal: AbortSignal.timeout(7500),
+    });
+    if (!response.ok) throw new Error("Indexed news feed returned HTTP " + response.status);
+  } catch(error) {
+    if(!publisher)throw error;
+    const fallback=await readPublisherFallback(publisher.host,publisher.source,edition,category,matches,checkedAt);
+    const warning=error instanceof Error?error.message:"Ricerca indicizzata non disponibile";
+    // Keep the failed index check visible even when a public publisher fallback succeeds.
+    return Object.assign(fallback,{sourceWarning:warning+"; recupero diretto editore"});
+  }
 
   const indexed = [...(await response.text()).matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].flatMap(([, item]) => {
     const source = item.match(/<source\b[^>]*\burl="([^"]+)"[^>]*>([\s\S]*?)<\/source>/i);
@@ -438,19 +461,30 @@ export async function getLocalNews(options: { ingest?: boolean; scanScope?: News
   const jobs = [
     ...(includesSource("AC Milan") ? [{ name: "AC Milan", run: () => generateOfficialBriefs(checkedAt) }] : []),
     ...feeds.filter(feed => includesSource(feed.source)).map(feed => ({ name: feed.source, run: () => readPressFeed(feed, checkedAt) })),
-    ...approvedSourceSearches().filter(source => includesSource(source.source)).map(source => ({ name: source.source, host: source.host, run: async () =>
-      (await readIndexedNews({ query: source.query, locale: source.locale, country: source.country,
+    ...approvedSourceSearches().filter(source => includesSource(source.source)).map(source => ({ name: source.source, host: source.host, run: async () => {
+      const items = await readIndexedNews({ query: source.query, locale: source.locale, country: source.country,
         edition: source.country === "IT" ? "Italia" : "Estero", category: "Rassegna stampa",
         sourceFor: host => host === source.host || host.endsWith("." + source.host) ? source.source : undefined,
-        matches: source.matches, limit: 12, checkedAt })).map(({ summary, ...story }) => ({ story, context: summary })) })),
+        matches: source.matches, limit: 12, checkedAt, publisher: {host:source.host,source:source.source} });
+      return Object.assign(items.map(({summary,...story})=>({story,context:summary})),{sourceWarning:(items as typeof items & {sourceWarning?:string}).sourceWarning}); }})),
   ];
-  const sources = await Promise.allSettled(jobs.map(job => job.run()));
+  // Bound concurrent requests so the source index is not hit by 80 requests at once.
+  const sources: PromiseSettledResult<NewsCandidate[]>[] = new Array(jobs.length);
+  let nextJob=0;
+  await Promise.all(Array.from({length:Math.min(12,jobs.length)},async()=>{
+    while(nextJob<jobs.length) {
+      const index=nextJob++;
+      try {sources[index]={status:"fulfilled",value:await jobs[index].run()};}
+      catch(reason) {sources[index]={status:"rejected",reason};}
+    }
+  }));
   report.feedsRead = sources.length;
   report.sourceChecks = sources.map((result, index) => ({ source: jobs[index].name,
     ...("host" in jobs[index] ? { host: jobs[index].host } : {}),
     status: result.status === "fulfilled" ? "ok" : "error",
     candidates: result.status === "fulfilled" ? result.value.length : 0,
     originalUrls: result.status === "fulfilled" ? result.value.filter(item => item.story.coverSource).length : 0,
+    ...(result.status === "fulfilled" && (result.value as NewsCandidate[] & {sourceWarning?:string}).sourceWarning ? {warning:(result.value as NewsCandidate[] & {sourceWarning?:string}).sourceWarning} : {}),
     ...(result.status === "rejected" ? { error: result.reason instanceof Error ? result.reason.message : "Fonte non disponibile" } : {}),
   }));
   sources.forEach((result, i) => { if (result.status === "rejected") { report.failedFeeds++; console.warn("[ac1899-news] Fonte non disponibile", { source: jobs[i].name, reason: result.reason instanceof Error ? result.reason.message : "unknown" }); } });

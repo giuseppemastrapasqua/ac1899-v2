@@ -90,6 +90,9 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
       if (!c.editorial) {
         if (!c.story.coverSource && c.story.publisherHost) c.story.coverSource = await resolvePublisherArticle(c.story.publisherHost, c.story.title);
         const context = c.story.coverSource ? await articleContext(c.story.coverSource, c.context) : c.context;
+        // Keep the recovered source text available for review even when rewriting
+        // declines the story; otherwise the portfolio would still show only a title.
+        c.context = context.slice(0,9000);
         if (!c.story.coverSource || context.length < 350) {
           c.editorial = { status: "held", reason: "Fonte integrale insufficiente: verifica redazionale necessaria" };
           result.held++;
