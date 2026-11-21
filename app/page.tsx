@@ -68,8 +68,10 @@ export default async function Home() {
   const topics = [
     { title: "Mercato", query: "", category: "Mercato", pattern: /mercato|endrick|tresoldi|prestito|rinnovo/i },
     { title: "Nazionali", query: "", category: "Nazionali", pattern: /nazional|francia|portogallo|pulisic|belgio|azzurr/i },
-    { title: "Milan Femminile", query: "femminile", category: "", pattern: /femminil|women|rossoner[e]/i },
   ];
+  const womenStories = sorted.filter(story => /femminil|women|rossoner[e]/i.test(story.title + " " + story.category)).slice(0, 3);
+  const womenLead = womenStories[0];
+  const womenImage = womenLead?.image || (womenLead?.coverSource ? await getOfficialMilanCover(womenLead.coverSource) : undefined);
   const milan = serieA.find(row => row[1] === "AC Milan");
   const europeanMilan = europaLeague.find(row => row[1] === "AC Milan");
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(new Date());
@@ -128,6 +130,13 @@ export default async function Home() {
         </aside>
       </div>
     </div>
+    <div className={styles.wrap}><section className={styles.womenBox} id="milan-femminile" aria-labelledby="women-home-title">
+      <header className={styles.womenHeading}><div><span className={styles.eyebrow}>LE ROSSONERE</span><h2 id="women-home-title">Milan Femminile</h2><p>Notizie, partite e protagoniste. Uno spazio tutto per loro.</p></div><Link href="/milan-femminile">Entra nel mondo rossonero</Link></header>
+      <div className={styles.womenGrid}>
+        {womenLead?<article className={styles.womenLead}><Link href={womenLead.href} aria-label={"Leggi: "+womenLead.title}><NewsCover image={womenImage} title={womenLead.title} category="Femminile"/></Link><StoryMeta story={womenLead}/><h3><Link href={womenLead.href}>{womenLead.title}</Link></h3><Link className={styles.womenRead} href={womenLead.href}>Leggi l’articolo</Link></article>:<div><h3>Segui le rossonere</h3><p>Le prossime pubblicazioni dedicate al Milan femminile saranno raccolte qui.</p></div>}
+        <div className={styles.womenSide}>{womenStories.slice(1).map(story=><article key={story.href}><StoryMeta story={story}/><h3><Link href={story.href}>{story.title}</Link></h3></article>)}<nav aria-label="Approfondisci il Milan femminile"><Link href="/news?categoria=Femminile">Tutte le notizie</Link><Link href="/milan-femminile#partite">Partite e risultati</Link><Link href="/milan-femminile#rosa">La rosa delle rossonere</Link><Link href="/milan-femminile#classifica">Classifica Serie A Women</Link></nav></div>
+      </div>
+    </section></div>
     <div className={styles.socialBand} id="milan-sui-social"><div className={styles.wrap}><PlayersSocialHome /></div></div>
     <section className={styles.videoBand}><div className={styles.wrap}>
       <div className={styles.videoIntro}><span className={styles.eyebrow}>LA VOCE DI AC1899</span><h2>Rabdo, a tutto Milan.</h2><p>Il programma da lunedì: un video al giorno durante la settimana, il prepartita e il commento dopo il fischio finale.</p><Link href="/creator-video">Entra nella Creator Room</Link></div>
