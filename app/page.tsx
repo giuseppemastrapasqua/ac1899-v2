@@ -128,7 +128,7 @@ export default async function Home() {
         </aside>
       </div>
     </div>
-    <div className={styles.wrap}><PlayersSocialHome /></div>
+    <div className={styles.socialBand} id="milan-sui-social"><div className={styles.wrap}><PlayersSocialHome /></div></div>
     <section className={styles.videoBand}><div className={styles.wrap}>
       <div className={styles.videoIntro}><span className={styles.eyebrow}>LA VOCE DI AC1899</span><h2>Rabdo, a tutto Milan.</h2><p>Il programma da lunedì: un video al giorno durante la settimana, il prepartita e il commento dopo il fischio finale.</p><Link href="/creator-video">Entra nella Creator Room</Link></div>
       <div className={styles.videoSchedule}>{[["OGNI MATTINA", "L’editoriale", "Il tema del giorno, la mia opinione."], ["PRIMA E DOPO LA GARA", "Dentro la partita", "Attese, scelte e commento a caldo."], ["DURANTE LA SETTIMANA", "Un video al giorno", "I temi li scegliamo insieme."]].map(([label, title, text]) => <div key={title}><span>{label}</span><h3>{title}</h3><p>{text}</p></div>)}</div>

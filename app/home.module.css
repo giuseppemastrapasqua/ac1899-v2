@@ -62,3 +62,5 @@
 .sideNews article>a{align-self:center;height:auto;margin-bottom:0}
 .sideNews img,.sideNews figure{height:auto;aspect-ratio:4/3!important}
 @media(max-width:520px){.sideNews article{grid-template-columns:110px minmax(0,1fr)}}
+
+.socialBand{background:#c40020;padding-block:10px}
