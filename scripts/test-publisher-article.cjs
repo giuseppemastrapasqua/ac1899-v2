@@ -16,5 +16,9 @@ assert.equal(ex.findPublisherArticle('<item><title><![CDATA['+title+']]></title>
  assert.equal(await m.resolvePublisherArticle('example.com',title),'https://example.com/article');assert.equal(calls.length,2);
  let n=0;const blocked=moduleWith(async()=>{n++;return {status:302,headers:{get:()=> 'https://evil.test/private'}};});assert.equal(await blocked.resolvePublisherArticle('example.com',title),undefined);assert.equal(n,1);
  const latin=await ex.readPublisherText({headers:{get:()=> 'text/xml; charset=ISO-8859-1'},arrayBuffer:async()=>Uint8Array.from([0x4d,0x69,0x6c,0xe3,0x6f]).buffer});assert.equal(latin,'Milão');
+ const long=moduleWith(async()=>({ok:true,status:200,text:async()=>' '.repeat(1600000)+'<a href="/article">'+title+'</a>'}));
+ assert.equal(await long.resolvePublisherArticle('example.com',title),'https://example.com/article');
+ const sections=moduleWith(async u=>({ok:true,status:200,text:async()=>u==='https://example.com/'?'<a href="/italia">Italia</a><a href="https://evil.test/section">Milan</a>':'<a href="/article">'+title+'</a>'}));
+ assert.equal(await sections.resolvePublisherArticle('example.com',title),'https://example.com/article');
  console.log('10 checks passed: exact publisher title, unrelated article rejection, allowed hosts, HTTPS, credentials, RSS fallback, no-store, external redirect rejection.');
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -1,4 +1,5 @@
 import { newsScanScopeAt, type NewsScanScope } from "./news-scan-scope";
+import { sourceSendCounts, sourceHourlyLimit, distinctSourceBatch } from "./news-source-policy";
 import { resolvePublisherArticle } from "./publisher-article";
 import { isCurrentNewsWindow, newsWindowMs } from "./news-freshness";
 import { createClient } from "@supabase/supabase-js";
@@ -39,7 +40,8 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
     if (c.editorial?.status === "ready") related.push({ id: row.id, title: c.editorial.title!, date: c.story.date, summary: c.editorial.body!.join(" ").slice(0,800) });
   }
   const day = (date: string) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(new Date(date));
-  const today = day(new Date().toISOString());
+  const today = day(new Date(checkedAt).toISOString());
+  const sentCounts = sourceSendCounts(queue.data ?? [], checkedAt);
   // Editorial choice: at most two Pianeta Milan drafts emailed per Rome day.
   let pianetaSent = (queue.data ?? []).filter(row => {
     const candidate = row.candidate as Candidate;
@@ -55,24 +57,33 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
   const canRetrySource = (c: Candidate, attempted: string | null) => c.editorial?.status === "held" &&
     c.editorial.reason?.startsWith("Fonte integrale insufficiente") && !!(c.story.coverSource || c.story.publisherHost) &&
     (c.sourceRetries ?? 0) < 2 && (!attempted || Date.now() - Date.parse(attempted) > 30 * 1000);
+  const deferredBySource: Record<string, number> = {};
   const pending = (queue.data ?? []).filter(row => {
     const c = row.candidate as Candidate;
-    return (recovering(row) || ((isForeignNewsSource(c.story.source) ? "Estero" : "Italia") === scanScope && isCurrentNewsWindow(c.story.date, checkedAt) && checkedAt - Date.parse(c.story.date) <= 60 * 60 * 1000)) && !(c.story.source === "Pianeta Milan" && pianetaSent >= 2) && !known.has(row.id) && (!c.editorial || (recovering(row) && c.editorial.status === "held" && c.editorial.reason?.startsWith("Fonte integrale insufficiente")) || canRetrySource(c, row.attempted_at) || (c.editorial.status === "ready" && !c.editorial.sentAt));
+    const eligible = (recovering(row) || ((isForeignNewsSource(c.story.source) ? "Estero" : "Italia") === scanScope && isCurrentNewsWindow(c.story.date, checkedAt) && checkedAt - Date.parse(c.story.date) <= 60 * 60 * 1000)) && !(c.story.source === "Pianeta Milan" && pianetaSent >= 2) && !known.has(row.id) && (!c.editorial || (recovering(row) && c.editorial.status === "held" && c.editorial.reason?.startsWith("Fonte integrale insufficiente")) || canRetrySource(c, row.attempted_at) || (c.editorial.status === "ready" && !c.editorial.sentAt));
+    if (!eligible) return false;
+    if (!recovering(row) && (sentCounts.get(c.story.source) ?? 0) >= sourceHourlyLimit(c.story.source)) {
+      deferredBySource[c.story.source] = (deferredBySource[c.story.source] ?? 0) + 1;
+      return false;
+    }
+    return true;
   }).sort((a,b) => {
     const priority = (candidate: Candidate) => (candidate.story.edition === "Estero" || isForeignNewsSource(candidate.story.source)) ? (candidate.story.coverSource ? 2 : 1) : 0;
     const stage = (candidate: Candidate) => candidate.editorial?.status === "ready" ? 2 : !candidate.editorial ? 1 : 0;
     const ageGroup = (candidate: Candidate) => Math.floor((checkedAt - Date.parse(candidate.story.date)) / (15 * 60 * 1000));
     return Number(recovering(b)) - Number(recovering(a)) ||
       stage(b.candidate as Candidate) - stage(a.candidate as Candidate) ||
+      (sentCounts.get((a.candidate as Candidate).story.source) ?? 0) - (sentCounts.get((b.candidate as Candidate).story.source) ?? 0) ||
       ageGroup(a.candidate as Candidate) - ageGroup(b.candidate as Candidate) ||
       priority(b.candidate as Candidate) - priority(a.candidate as Candidate) ||
       (b.candidate as Candidate).story.date.localeCompare((a.candidate as Candidate).story.date);
   });
-  const result = { pending: pending.length, drafted: 0, sent: 0, held: 0, duplicates: 0, failed: 0, notified: 0, mailConfigured: !!process.env.RESEND_API_KEY && !!recipient };
+  const result = { pending: pending.length, drafted: 0, sent: 0, held: 0, duplicates: 0, failed: 0, notified: 0, mailConfigured: !!process.env.RESEND_API_KEY && !!recipient,
+    deferredBySource, sourceOutcomes: [] as { id: string; source: string; outcome: string; reason?: string }[] };
   const deadline = Date.now() + 35000;
-  for (const row of pending.slice(0,2)) {
-    if (Date.now() > deadline - 20000) break;
+  for (const row of distinctSourceBatch(pending, 2)) {
     const c = row.candidate as Candidate;
+    if (Date.now() > deadline - (c.editorial?.status === "ready" ? 9000 : 20000)) break;
     if (c.story.source === "Pianeta Milan" && pianetaSent >= 2) continue;
     try {
       if (canRetrySource(c, row.attempted_at) || (recovering(row) && c.editorial?.status === "held" && c.editorial.reason?.startsWith("Fonte integrale insufficiente"))) { c.sourceRetries = (c.sourceRetries ?? 0) + 1; delete c.editorial; }
@@ -96,14 +107,17 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
       }
       const e = c.editorial;
       // Only complete, verified drafts are emailed. Held candidates remain private.
-      if (e?.status !== "ready" || e.sentAt) continue;
+      if (e?.status !== "ready" || e.sentAt) {
+        result.sourceOutcomes.push({ id: row.id, source: c.story.source, outcome: e?.status ?? "held", reason: e?.reason });
+        continue;
+      }
       const titleKey = (title: string) => title.normalize("NFKD").toLocaleLowerCase("it").replace(/[^\p{L}\p{N}]/gu, "");
       const sameTitle = related.find(item => item.id !== row.id && titleKey(item.title) === titleKey(e.title!));
       if (sameTitle) {
         c.editorial = { status: "duplicate", reason: sameTitle.id };
         const saved = await client.from("ac1899_news_queue").update({ candidate: c }).eq("id", row.id);
         if (saved.error) throw saved.error;
-        result.duplicates++; continue;
+        result.duplicates++; result.sourceOutcomes.push({id:row.id,source:c.story.source,outcome:"duplicate",reason:sameTitle.id}); continue;
       }
       if (!process.env.RESEND_API_KEY || !recipient) { result.failed++; continue; }
       const paragraphs = e.body!;
@@ -128,8 +142,9 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
       const saved = await client.from("ac1899_news_queue").update({ candidate: c }).eq("id",row.id);
       if (saved.error) throw saved.error;
       result.sent++;
+      result.sourceOutcomes.push({id:row.id,source:c.story.source,outcome:"sent"});
       if (c.story.source === "Pianeta Milan") pianetaSent++;
-    } catch (error) { result.failed++; console.error("[ac1899-drafts]",row.id,error instanceof Error ? error.message : "failed"); }
+    } catch (error) { result.failed++; result.sourceOutcomes.push({id:row.id,source:c.story.source,outcome:"failed",reason:error instanceof Error?error.message:"failed"}); console.error("[ac1899-drafts]",row.id,error instanceof Error ? error.message : "failed"); }
   }
   return result;
 }

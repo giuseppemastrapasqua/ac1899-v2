@@ -55,20 +55,36 @@ export async function readPublisherPage(url:string,host:string):Promise<string|u
   const target=new URL(location,url);
   if(target.protocol!=="https:" || target.username || target.password || target.port || !(target.hostname===host || target.hostname.endsWith("."+host)))return;
   const redirected=await fetch(target.href,{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(3000)});
-  return redirected.ok ? (await readPublisherText(redirected)).slice(0,1500000) : undefined;
+  return redirected.ok ? (await readPublisherText(redirected)).slice(0,5000000) : undefined;
  }
- return response.ok ? (await readPublisherText(response)).slice(0,1500000) : undefined;
+ return response.ok ? (await readPublisherText(response)).slice(0,5000000) : undefined;
 }
 export async function resolvePublisherArticle(host:string,title:string):Promise<string|undefined> {
+ // A title often leaves the front page before Google indexes it. Follow the
+ // publisher's own Milan/Italy section as well as its advertised RSS feed.
  const root="https://"+host+"/";
  try {
   const html=await readPublisherPage(root,host);if(!html)return;
   const found=findPublisherArticle(html,title,host);if(found)return found;
-  // Only follow an RSS URL explicitly advertised by this publisher, one bounded fallback.
+  const fallbacks=new Set<string>();
   const tag=[...html.matchAll(/<link\b[^>]*>/gi)].map(x=>x[0]).find(x=>/type=["']application\/(?:rss|atom)\+xml["']/i.test(x));
-  const href=tag?.match(/href=["']([^"']+)["']/i)?.[1];if(!href)return;
-  const feed=new URL(href.replace(/&amp;/g,"&"),root);
-  if(feed.protocol!=="https:" || feed.username || feed.password || feed.port || !(feed.hostname===host || feed.hostname.endsWith("."+host)))return;
-  const xml=await readPublisherPage(feed.href,host);return xml ? findPublisherArticle(xml,title,host,feed.href) : undefined;
+  const href=tag?.match(/href=["']([^"']+)["']/i)?.[1];
+  if(href) {
+   const feed=new URL(href.replace(/&amp;/g,"&"),root);
+   if(feed.protocol==="https:" && !feed.username && !feed.password && !feed.port && (feed.hostname===host || feed.hostname.endsWith("."+host)))fallbacks.add(feed.href);
+  }
+  const sections:[number,string][]=[];
+  for(const [,attrs,body] of html.matchAll(/<a\b([^>]*?)>([\s\S]*?)<\/a>/gi)) {
+   const label=normalized(body),href=attrs.match(/\bhref=["']([^"']+)["']/i)?.[1];
+   if(!href || !/^(?:ac milan|milan|italia|italy|italie|internacional|international)$/.test(label))continue;
+   const link=publisherUrl(href,host,root);
+   if(link && !/\/(?:detalhe|noticias|news|article)\//i.test(new URL(link).pathname))sections.push([/milan/.test(label)?0:/itali/.test(label)?1:2,link]);
+  }
+  for(const [,link] of sections.sort((a,b)=>a[0]-b[0])) {fallbacks.add(link);if(fallbacks.size>=2)break;}
+  // Two public, same-publisher fallbacks maximum; no guessed article URLs.
+  const pages=await Promise.allSettled([...fallbacks].slice(0,2).map(async url=>{
+   const page=await readPublisherPage(url,host);return page?findPublisherArticle(page,title,host,url):undefined;
+  }));
+  return pages.flatMap(result=>result.status==="fulfilled" && result.value?[result.value]:[])[0];
  } catch { return; }
 }

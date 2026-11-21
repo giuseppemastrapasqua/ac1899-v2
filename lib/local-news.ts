@@ -218,6 +218,7 @@ async function generateOfficialBriefs(checkedAt: number): Promise<NewsCandidate[
 }
 
 const feeds: { id: string; source: string; edition: "Italia" | "Estero"; url: string; host: string; alternateHosts?: string[]; limit: number; focused?: boolean }[] = [
+  { id: "sportitalia", source: "Sportitalia", edition: "Italia", url: "https://www.sportitalia.it/feed/", host: "www.sportitalia.it", limit: 12 },
   { id: "bbc-football", source: "BBC Sport", edition: "Estero", url: "https://feeds.bbci.co.uk/sport/football/rss.xml", host: "www.bbc.com", alternateHosts: ["www.bbc.co.uk"], limit: 12 },
   { id: "sky-uk", source: "Sky Sports UK", edition: "Estero", url: "https://www.skysports.com/rss/11095", host: "www.skysports.com", limit: 12 },
   { id: "cbs-soccer", source: "CBS Sports", edition: "Estero", url: "https://www.cbssports.com/rss/headlines/soccer/", host: "www.cbssports.com", limit: 12 },
@@ -269,6 +270,7 @@ function matchesMilanNews(title: string) {
   const normalized = " " + normalizeNewsText(title) + " ";
   return milanSquad.some(group => group.players.some(([, name]) => {
     const surname = normalizeNewsText(name).split(" ").slice(1).join(" ");
+    if (/^(?:ramos|silva|de winter|santos|walker)$/.test(surname)) return normalized.includes(" " + normalizeNewsText(name) + " ");
     return surname.length > 3 && normalized.includes(" " + surname + " ");
   }));
 }
@@ -354,7 +356,7 @@ export function approvedSourceSearches() {
     query: '("AC Milan" OR "Milan AC" OR "AC Mailand" OR rossoneri OR "Milan Women" OR "Milan Femminile" OR "Milan Futuro" OR "Gerry Cardinale" OR RedBird' +
       [...players].map(player => ' OR "' + player + '"').join("") + ') site:' + source.host + ' when:1d',
     matches: (title: string) => matchesMilanNews(title) || [...players].some(player =>
-      (" " + normalizeNewsText(title) + " ").includes(" " + normalizeNewsText(player) + " ")),
+      (" " + normalizeNewsText(title) + " ").includes(" " + (normalizeNewsText(player) === "de winter" ? "koni de winter" : normalizeNewsText(player)) + " ")),
   }));
 }
 

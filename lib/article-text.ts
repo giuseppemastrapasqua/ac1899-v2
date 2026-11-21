@@ -13,6 +13,11 @@ export function extractArticleText(html: string): string {
     } catch { /* Try the visible article body next. */ }
   }
   const safe = html.replace(/<(script|style|nav|aside)\b[^>]*>[\s\S]*?<\/\1>/gi, " ");
+  // Record nests related <article> cards inside its page. Its actual story
+  // paragraphs must be selected before the generic first-article fallback.
+  const recordBody = [...safe.matchAll(/<p\b[^>]*class=["'][^"']*\bnews-content__paragraph\b[^"']*["'][^>]*>([\s\S]*?)<\/p>/gi)]
+    .map(([,p])=>clean(p)).filter(p=>p.length>45).join(" ");
+  if (recordBody) return recordBody.slice(0,9000);
   let body = safe.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1];
   if (!body) {
     const opening = /<div\b[^>]*(?:class=["'][^"']*\btext\s+(?:mbottom|lh-lg)\b[^"']*["']|itemprop=["']articleBody["'])[^>]*>/i.exec(safe);

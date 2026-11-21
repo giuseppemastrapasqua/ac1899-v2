@@ -1,0 +1,11 @@
+const fs=require('fs'),vm=require('vm'),ts=require('typescript'),assert=require('node:assert/strict');
+const exportsObject={};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/news-source-policy.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:exportsObject,Date,Map,Set});
+const now=Date.parse('2026-11-21T10:00:00Z');
+const row=(source,sentAt)=>({candidate:{story:{source},editorial:sentAt?{sentAt}:undefined}});
+const counts=exportsObject.sourceSendCounts([row('MilanNews','2026-11-21T09:20:00Z'),row('MilanNews','2026-11-21T09:30:00Z'),row('MilanNews','2026-11-21T08:59:00Z'),row('Record'),row('Record','invalid'),row('Record','2026-11-21T10:01:00Z')],now);
+assert.equal(counts.get('MilanNews'),2);assert.equal(counts.has('Record'),false);
+assert.equal(exportsObject.sourceHourlyLimit('MilanNews'),2);assert.equal(exportsObject.sourceHourlyLimit('Record'),Infinity);
+const batch=exportsObject.distinctSourceBatch([row('MilanNews'),row('MilanNews'),row('Sky Sport'),row('Sportitalia')],2);
+assert.deepEqual(Array.from(batch,x=>x.candidate.story.source),['MilanNews','Sky Sport']);
+console.log('Source balance: rolling counts exclude old/future/unsent rows; MilanNews capped at 2/hour; batches contain distinct sources.');
