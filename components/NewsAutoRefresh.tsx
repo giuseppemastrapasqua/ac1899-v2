@@ -3,11 +3,11 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-export default function NewsAutoRefresh() {
+export default function NewsAutoRefresh({ intervalMs = 5 * 60 * 1000 }: { intervalMs?: number }) {
   const router = useRouter();
 
   useEffect(() => {
-    const interval = 5 * 60 * 1000;
+    const interval = intervalMs;
     let lastRefresh = Date.now();
     function refreshIfDue() {
       const now = Date.now();
@@ -21,7 +21,7 @@ export default function NewsAutoRefresh() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refreshIfDue);
     };
-  }, [router]);
+  }, [router, intervalMs]);
 
   return null;
 }
