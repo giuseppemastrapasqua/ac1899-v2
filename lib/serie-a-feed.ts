@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { unstable_cache } from "next/cache";
+import { createClient } from "@supabase/supabase-js";
 import { serieA, type StandingRow } from "./home-standings";
 import { parseSkyCalendar, parseSkyStandings, type LeagueMatch } from "./serie-a-parser";
 
@@ -15,23 +15,41 @@ async function page(path: string) {
   if (html.length > 4_000_000) throw new Error("Serie A source size");
   return html;
 }
-// Cache only successful parses. Next retains the previous successful value if revalidation fails.
-const table = unstable_cache(async () => {
-  const html = await page("classifica");
-  return { rows: parseSkyStandings(html), updated: html.match(/Aggiornato:\s*([^<]+)/)?.[1] ?? "", checkedAt: new Date().toISOString() };
-}, ["serie-a-table-v1"], { revalidate: 60 });
-const calendar = unstable_cache(async () => ({ matches: parseSkyCalendar(await page("calendario-risultati")), checkedAt: new Date().toISOString() }), ["serie-a-calendar-v1"], { revalidate: 60 });
-
+function database() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) throw new Error("Sport storage unavailable");
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+const id = "serie-a-2026";
+export async function refreshSerieAFeed() {
+  const db = database();
+  const attemptedAt = new Date().toISOString();
+  try {
+    const [tableHtml, calendarHtml] = await Promise.all([page("classifica"), page("calendario-risultati")]);
+    const matches = parseSkyCalendar(calendarHtml);
+    const payload: SerieAFeed = {
+      rows: parseSkyStandings(tableHtml), matches, source: "Sky Sport · Opta", checkedAt: new Date().toISOString(),
+      tableUpdated: tableHtml.match(/Aggiornato:\s*([^<]+)/)?.[1] ?? "", stale: false,
+      fixturesAvailable: true, provisional: matches.some(m => m.live),
+    };
+    const { error } = await db.from("ac1899_sport_snapshot").upsert({ id, payload, last_success_at: payload.checkedAt, last_attempt_at: attemptedAt, last_error: null });
+    if (error) throw new Error("Sport storage write failed");
+    return payload;
+  } catch (error) {
+    // Keep the previous complete snapshot if either source or validation fails.
+    const { data: previous } = await db.from("ac1899_sport_snapshot").select("id").eq("id", id).maybeSingle();
+    if (previous) await db.from("ac1899_sport_snapshot").update({ last_attempt_at: attemptedAt, last_error: "Source refresh failed" }).eq("id",id);
+    console.error("[serie-a] scheduled refresh failed", error instanceof Error ? error.message : "unknown");
+    throw error;
+  }
+}
 export const getSerieAFeed = cache(async (): Promise<SerieAFeed> => {
-  const [t, c] = await Promise.allSettled([table(), calendar()]);
-  const data = t.status === "fulfilled" ? t.value : null;
-  const fixtures = c.status === "fulfilled" ? c.value : null;
-  if (!data || !fixtures) console.warn("[serie-a] feed unavailable", { standings: !!data, calendar: !!fixtures });
-  const checkedAt = data?.checkedAt ?? "2026-11-15T12:00:00Z";
-  return {
-    rows: data?.rows ?? serieA, matches: fixtures?.matches ?? [], source: data ? "Sky Sport · Opta" : "Archivio verificato al 15 novembre 2026",
-    checkedAt, tableUpdated: data?.updated ?? "15/11/2026", fixturesAvailable: !!fixtures,
-    stale: !data || !fixtures || Date.now() - Math.min(Date.parse(checkedAt), Date.parse(fixtures?.checkedAt ?? checkedAt)) > 180_000,
-    provisional: !!fixtures?.matches.some(match => match.live),
-  };
+  try {
+    const { data, error } = await database().from("ac1899_sport_snapshot").select("payload,last_error").eq("id",id).maybeSingle();
+    if (!error && data?.payload) {
+      const feed = data.payload as SerieAFeed;
+      return { ...feed, stale: !!data.last_error || Date.now() - Date.parse(feed.checkedAt) > 180_000 };
+    }
+  } catch { console.warn("[serie-a] snapshot unavailable"); }
+  return { rows: serieA, matches: [], source: "Archivio verificato al 15 novembre 2026", checkedAt: "2026-11-15T12:00:00Z", tableUpdated: "15/11/2026", fixturesAvailable: false, provisional: false, stale: true };
 });

@@ -28,7 +28,7 @@ export default function SerieALive({ initial, mode = "full" }: { initial: SerieA
   const today = romeDay(new Date());
   const matches = feed.matches.filter(m => romeDay(new Date(m.date)) === today);
   const milan = feed.rows.find(r => r[1] === "AC Milan");
-  const notice = <p className="mt-3 text-xs text-gray-500">{error || feed.stale ? "Aggiornamento temporaneamente non disponibile. Ultimi dati ricevuti: " : ""}{feed.source} · {feed.tableUpdated || time(feed.checkedAt)}{feed.provisional ? " · Classifica provvisoria a partite in corso" : ""} · Aggiornamento automatico ogni minuto.</p>;
+  const notice = <p className="mt-3 text-xs text-gray-500">{error || feed.stale ? "Aggiornamento temporaneamente non disponibile. Ultimi dati ricevuti: " : ""}{feed.source} · {feed.tableUpdated ? "Dati fonte: " + feed.tableUpdated + " · " : ""}Controllo server: {time(feed.checkedAt)}{feed.provisional ? " · Classifica provvisoria a partite in corso" : ""} · Aggiornamento automatico ogni minuto.</p>;
   if (mode === "summary") return <>{milan && <div className="my-3 flex gap-6"><div><strong className="text-3xl">{milan[0]}°</strong><p>Posizione</p></div><div><strong className="text-3xl">{milan[2]}</strong><p>Punti</p></div><div><strong className="text-3xl">{milan[3]}</strong><p>Partite</p></div></div>}{notice}</>;
   return <div>
     {mode === "full" && <section className="mb-5" aria-labelledby="serie-a-today"><h3 id="serie-a-today" className="mb-3 text-xl font-bold">Serie A · Risultati di oggi</h3><p className="mb-2 text-sm text-gray-500">{new Intl.DateTimeFormat("it-IT", { dateStyle: "long", timeZone: "Europe/Rome" }).format(new Date())}</p>
