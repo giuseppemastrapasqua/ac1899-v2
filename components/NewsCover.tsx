@@ -19,7 +19,7 @@ export default function NewsCover({ image, title, category }: { image?: string; 
         src={image}
         alt={title}
         loading="lazy"
-        className="aspect-video w-full rounded-lg object-cover"
+        className={image.includes("/formazioni/") ? "h-auto w-full rounded-lg object-contain" : "aspect-video w-full rounded-lg object-cover"}
         onError={() => setFailedImage(image)}
       />
     );
