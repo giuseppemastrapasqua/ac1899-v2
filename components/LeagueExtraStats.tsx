@@ -1,23 +1,240 @@
 const rankings = [
-  { title: "Cartellini gialli", columns: ["Gialli", "Espulsioni"], rows: [
-    ["Gabriele Bracaglia", 5, 0], ["Alessandro Deiola", 4, 0], ["Jesper Karlström", 4, 0], ["Leo Østigard", 4, 0],
-    ["Kialonda Gaspar", 3, 1], ["Lorenzo Lucchesi", 3, 1], ["Koni De Winter", 3, 0], ["Strahinja Pavlović", 3, 0],
-  ] },
-  { title: "Espulsioni", columns: ["Espulsioni", "Gialli"], rows: [
-    ["Kialonda Gaspar", 1, 3], ["Lorenzo Lucchesi", 1, 3], ["Johan Vásquez", 1, 2], ["Donyell Malen", 1, 1],
-    ["Eljif Elmas", 1, 1], ["Kristian Thorstvedt", 1, 1], ["Abdoulaye Ndiaye", 1, 0], ["Adam Obert", 1, 0],
-    ["Gianluca Gaetano", 1, 0], ["Luca Marianucci", 1, 0],
-  ] },
-  { title: "Passaggi completati", columns: ["Ogni 90′", "Precisione"], rows: [
-    ["Diogo Leite", 83.9, "93,2%"], ["Máximo Perrone", 82.4, "94,4%"], ["Luka Modrić", 79.4, "92,2%"],
-    ["Ardon Jashari", 79.1, "92,1%"], ["Samuele Ricci", 77.7, "95,1%"], ["Alessandro Bastoni", 76.8, "91,6%"],
-    ["Hakan Çalhanoğlu", 76.5, "91,4%"], ["Pape Sarr", 75.6, "94,2%"], ["Luis Milla", 75.4, "93,0%"], ["Billy Gilmour", 72.2, "87,9%"],
-  ] },
-  { title: "Tiri nello specchio", columns: ["Ogni 90′", "Precisione"], rows: [
-    ["Daniel Bîrligea", 3, "42,9%"], ["Edon Zhegrova", 2.9, "50,0%"], ["Ange-Yoan Bonny", 2.6, "50,0%"],
-    ["Donyell Malen", 2.5, "43,9%"], ["Zakaria Aboukhlal", 2.5, "37,5%"], ["David Romero", 2, "62,5%"],
-    ["Nikola Krstović", 1.9, "45,5%"], ["Samuel Mbangula", 1.9, "44,4%"], ["Cristian Volpato", 1.7, "80,0%"], ["Dany Mota", 1.7, "53,8%"],
-  ] },
+  {
+    "title": "Cartellini gialli",
+    "columns": [
+      "Gialli",
+      "Espulsioni"
+    ],
+    "rows": [
+      [
+        "Gabriele Bracaglia",
+        5,
+        0
+      ],
+      [
+        "Alessandro Deiola",
+        4,
+        0
+      ],
+      [
+        "Danilo Veiga",
+        4,
+        0
+      ],
+      [
+        "Jamil Siebert",
+        4,
+        0
+      ],
+      [
+        "Jesper Karlström",
+        4,
+        0
+      ],
+      [
+        "Leo Østigård",
+        4,
+        0
+      ],
+      [
+        "Mariano Troilo",
+        4,
+        0
+      ],
+      [
+        "Kialonda Gaspar",
+        3,
+        1
+      ],
+      [
+        "Lorenzo Lucchesi",
+        3,
+        1
+      ],
+      [
+        "Anthony Oyono",
+        3,
+        0
+      ]
+    ]
+  },
+  {
+    "title": "Espulsioni",
+    "columns": [
+      "Espulsioni",
+      "Gialli"
+    ],
+    "rows": [
+      [
+        "Kialonda Gaspar",
+        1,
+        3
+      ],
+      [
+        "Lorenzo Lucchesi",
+        1,
+        3
+      ],
+      [
+        "Johan Vásquez",
+        1,
+        2
+      ],
+      [
+        "Kristian Thorstvedt",
+        1,
+        2
+      ],
+      [
+        "Donyell Malen",
+        1,
+        1
+      ],
+      [
+        "Eljif Elmas",
+        1,
+        1
+      ],
+      [
+        "Abdoulaye Ndiaye",
+        1,
+        0
+      ],
+      [
+        "Adam Obert",
+        1,
+        0
+      ],
+      [
+        "Gianluca Gaetano",
+        1,
+        0
+      ],
+      [
+        "Luca Marianucci",
+        1,
+        0
+      ]
+    ]
+  },
+  {
+    "title": "Passaggi completati",
+    "columns": [
+      "Ogni 90′",
+      "Precisione"
+    ],
+    "rows": [
+      [
+        "Máximo Perrone",
+        85.4,
+        "94,6%"
+      ],
+      [
+        "Samuele Ricci",
+        79.9,
+        "95,0%"
+      ],
+      [
+        "Luka Modrić",
+        76.8,
+        "92,0%"
+      ],
+      [
+        "Alessandro Bastoni",
+        76.8,
+        "91,6%"
+      ],
+      [
+        "Hakan Çalhanoğlu",
+        76.5,
+        "91,4%"
+      ],
+      [
+        "Pape Sarr",
+        76.2,
+        "94,3%"
+      ],
+      [
+        "Jacobo Ramón",
+        76.2,
+        "92,8%"
+      ],
+      [
+        "Ardon Jashari",
+        75.9,
+        "92,5%"
+      ],
+      [
+        "Diogo Leite",
+        75.7,
+        "89,6%"
+      ],
+      [
+        "Luis Milla",
+        73.5,
+        "92,2%"
+      ]
+    ]
+  },
+  {
+    "title": "Tiri nello specchio",
+    "columns": [
+      "Ogni 90′",
+      "Precisione"
+    ],
+    "rows": [
+      [
+        "Edon Zhegrova",
+        2.7,
+        "52,6%"
+      ],
+      [
+        "Donyell Malen",
+        2.7,
+        "47,8%"
+      ],
+      [
+        "Daniel Bîrligea",
+        2.7,
+        "42,9%"
+      ],
+      [
+        "Ange-Yoan Bonny",
+        2.6,
+        "50,0%"
+      ],
+      [
+        "David Romero",
+        2,
+        "62,5%"
+      ],
+      [
+        "Nikola Krstović",
+        1.9,
+        "45,5%"
+      ],
+      [
+        "Samuel Mbangula",
+        1.8,
+        "44,4%"
+      ],
+      [
+        "Dany Mota",
+        1.7,
+        "53,8%"
+      ],
+      [
+        "Marcus Thuram",
+        1.7,
+        "36,8%"
+      ],
+      [
+        "Zakaria Aboukhlal",
+        1.7,
+        "30,0%"
+      ]
+    ]
+  }
 ] as const;
 
 const matchDistances = [
@@ -50,7 +267,7 @@ export default function LeagueExtraStats() {
             <td className="p-2 text-right">{secondary.toLocaleString("it-IT")}</td>
           </tr>)}</tbody>
         </table>
-        <p className="mt-2 text-xs text-gray-600">FotMob · Serie A 2026/27 · rilevazione del 15 novembre 2026.</p>
+        <p className="mt-2 text-xs text-gray-600">FotMob · Serie A 2026/27 · rilevazione del 22 novembre 2026.</p>
       </div>)}
     </div>
     <div className="ac1899-box p-4">
@@ -59,7 +276,7 @@ export default function LeagueExtraStats() {
         <div><dt>Media di squadra per partita</dt><dd className="text-2xl font-bold">118 km</dd></div>
         <div><dt>Totale in 11 giornate</dt><dd className="text-2xl font-bold">1.300 km</dd></div>
       </dl>
-      <p className="mt-2 text-xs text-gray-600">Lega Serie A · dati di squadra.</p>
+      <p className="mt-2 text-xs text-gray-600">Lega Serie A · dati di squadra fino alla 11ª giornata. Distanze della 12ª giornata in attesa di verifica.</p>
       <p className="mt-2 text-sm text-gray-700">I report ufficiali della Lega Serie A pubblicano i chilometri percorsi <strong>nella singola gara</strong> per i cinque giocatori che hanno corso di più per squadra. Per calcolare la media stagionale di ogni calciatore servono anche le distanze delle partite in cui è sceso in campo fuori da quella top 5. Quei dati non risultano disponibili nelle fonti che ho trovato, né per l’intera rosa del Milan né per tutta la Serie A.</p>
     </div>
     <div id="km-singola-gara">

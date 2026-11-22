@@ -15,12 +15,16 @@ export default async function LeaguePlayerStats({ page }: { page: number }) {
     getLeaguePlayers("players/topassists"),
   ]);
 
+  // Reject provider rankings that have not yet included the verified match.
+  const currentScorers = scorers?.response.some(row => /ciss/i.test(row.player.name) && (row.statistics[0].goals.total ?? 0) >= 6) ? scorers : null;
+  const currentAssists = assists?.response.some(row => /rabiot/i.test(row.player.name) && (row.statistics[0].goals.assists ?? 0) >= 6) ? assists : null;
+
   return <section id="statistiche-calciatori" className="space-y-3" aria-labelledby="league-player-title">
     <h2 id="league-player-title" className="text-3xl">Statistiche calciatori · Serie A</h2>
     <div className="grid gap-3 sm:grid-cols-2">
       {([
-        ["Classifica marcatori", scorers, "total"],
-        ["Classifica assist", assists, "assists"],
+        ["Classifica marcatori", currentScorers, "total"],
+        ["Classifica assist", currentAssists, "assists"],
       ] as const).map(([title, data, field]) => <section key={title} className="ac1899-box p-4">
         <h3 className="mb-2 text-xl">{title}</h3>
         {data?.response.length ? <ol className="divide-y divide-gray-100">
@@ -36,7 +40,7 @@ export default async function LeaguePlayerStats({ page }: { page: number }) {
               <span>{name} · {description}</span><strong>{value}</strong>
             </li>)}
           </ol>
-          <p className="mt-2 text-xs text-gray-600">{field === "total" ? "Sky Sport · 8 novembre 2026 · giocatori con almeno 4 gol." : "FotMob · rilevazione del 15 novembre 2026 · primi 17 giocatori."}</p>
+          <p className="mt-2 text-xs text-gray-600">{field === "total" ? "FotMob · 22 novembre 2026 · giocatori con almeno 4 gol." : "FotMob · 22 novembre 2026 · primi 21 giocatori."}</p>
         </>}
       </section>)}
     </div>
@@ -70,7 +74,7 @@ export default async function LeaguePlayerStats({ page }: { page: number }) {
             <td className="p-2">{(count - xa).toLocaleString("it-IT", { maximumFractionDigits: 1, signDisplay: "exceptZero" })}</td>
           </tr>)}</tbody>
         </table>
-        <p className="mt-2 text-xs text-gray-600">FotMob · rilevazione del 15 novembre 2026. Copertura limitata ai giocatori della classifica assist qui riportata.</p>
+        <p className="mt-2 text-xs text-gray-600">FotMob · rilevazione del 22 novembre 2026. Copertura limitata ai giocatori della classifica assist qui riportata.</p>
       </>}
       {players?.response.length ? <p className="mt-3 text-xs text-gray-600">Fonte: API-Football. Il trattino indica un dato assente.</p> : <p className="mt-3 text-xs text-gray-600">Le statistiche complete di tutti i giocatori dipendono dalla copertura del fornitore.</p>}
     </div>

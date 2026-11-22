@@ -1,4 +1,4 @@
-import GenoaMilanReport from "./GenoaMilanReport";
+import Link from "next/link";
 import MatchCard, { type MatchTeam } from "./MatchCard";
 import SerieALive from "./SerieALive";
 import { getSerieAFeed } from "../lib/serie-a-feed";
@@ -11,20 +11,21 @@ type Fixture = {
 };
 
 const officialFixtures: Fixture[] = [
-  { fixture: { date: "2026-11-08T15:00:00+01:00", venue: { name: "Stadio Luigi Ferraris" }, status: { short: "FT" } }, league: { id: 135, season: 2026 }, teams: { home: { name: "Genoa", id: 495 }, away: { name: "AC Milan", id: 489 } }, goals: { home: 1, away: 2 } },
+  { fixture: { date: "2026-11-22T18:00:00+01:00", venue: { name: "San Siro" }, status: { short: "FT" } }, league: { id: 135, season: 2026 }, teams: { home: { name: "AC Milan", id: 489 }, away: { name: "Frosinone", id: 512 } }, goals: { home: 5, away: 1 } },
 ];
 
 const scorers = [
-  { rank: 1, name: "Adrien Rabiot", goals: 5 },
-  { rank: 1, name: "Alphadjo Cissè", goals: 5 },
-  { rank: 3, name: "Christian Pulisic", goals: 4 },
-  { rank: 3, name: "Diego Moreira", goals: 4 },
-  { rank: 5, name: "Gonçalo Ramos", goals: 2 },
+  { rank: 1, name: "Alphadjo Cissè", goals: 6 },
+  { rank: 2, name: "Adrien Rabiot", goals: 5 },
+  { rank: 2, name: "Christian Pulisic", goals: 5 },
+  { rank: 4, name: "Diego Moreira", goals: 4 },
+  { rank: 5, name: "Gonçalo Ramos", goals: 3 },
+  { rank: 6, name: "Ardon Jashari", goals: 1 },
 ];
 
 const assists = [
-  { rank: 1, name: "Adrien Rabiot", total: 4 },
-  { rank: 2, name: "Diego Moreira", total: 3 },
+  { rank: 1, name: "Adrien Rabiot", total: 6 },
+  { rank: 2, name: "Diego Moreira", total: 4 },
   { rank: 3, name: "Samuel Chukwueze", total: 2 },
   { rank: 3, name: "Luka Modrić", total: 2 },
   { rank: 3, name: "Gonçalo Ramos", total: 2 },
@@ -39,7 +40,7 @@ function fixtureDate(date: string) {
 
 export default async function HomeMatchCenter() {
   const feed = await getSerieAFeed();
-  const recent = feed.matches.findLast(m => m.finished && (m.home === "AC Milan" || m.away === "AC Milan"));
+  const recent = [...feed.matches].sort((a, b) => Date.parse(a.date) - Date.parse(b.date)).findLast(m => Date.parse(m.date) >= Date.parse(officialFixtures[0].fixture.date) && m.finished && (m.home === "AC Milan" || m.away === "AC Milan"));
   const last: Fixture = recent ? { fixture: { date: recent.date, status: { short: "FT" } }, league: { id: 135, season: 2026 }, teams: { home: { name: recent.home }, away: { name: recent.away } }, goals: { home: recent.homeGoals, away: recent.awayGoals } } : officialFixtures[0];
   const season = 2026;
 
@@ -59,9 +60,7 @@ export default async function HomeMatchCenter() {
         </div>
       </div>
 
-      {last.fixture.date.slice(0, 10) === "2026-11-08" &&
-        last.teams.home.name === "Genoa" &&
-        last.goals.home === 1 && last.goals.away === 2 && <GenoaMilanReport />}
+      <section className={panel}><h3 className="mb-2 text-xl">Il tabellino</h3><p className="text-sm">Milan–Frosinone 5–1 · 22 novembre 2026</p><p className="mt-2 text-xs">4′ Calvani (aut.), 19′ Ramos, 25′ Masini, 48′ Jashari, 62′ Cissé, 68′ Pulisic.</p><Link className="mt-3 inline-block text-sm font-semibold" href="/campionato/analisi">Formazioni, cambi e analisi →</Link><p className="mt-2 text-xs text-gray-500">Fonte: MilanNews (Italia).</p></section>
       </div>
 
       <div className="grid min-w-0 content-start gap-3 xl:row-span-2 xl:grid-rows-subgrid">
@@ -82,7 +81,7 @@ export default async function HomeMatchCenter() {
             ))}
           </tbody>
         </table>
-        <p className={caption}>Statistiche giocatori verificate al 15 novembre 2026 · FotMob</p>
+        <p className={caption}>FotMob · rilevazione dopo Milan–Frosinone, 22 novembre 2026</p>
       </div>
       <div className={panel}>
         <h3 className="mb-1 text-xl font-bold">Classifica assist</h3>
@@ -101,7 +100,7 @@ export default async function HomeMatchCenter() {
             ))}
           </tbody>
         </table>
-        <p className={caption}>Dati verificati al 15 novembre 2026 · FotMob</p>
+        <p className={caption}>FotMob · rilevazione del 22 novembre 2026</p>
       </div>
       </div>
       <div className={panel + " flex flex-col self-stretch md:col-span-2 xl:col-span-1 xl:row-span-2"}>

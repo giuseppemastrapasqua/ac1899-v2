@@ -1,17 +1,220 @@
+// FotMob, rilevazione del 22 novembre 2026 dopo Milan–Frosinone.
 export const scoringSnapshot = [
-  ["Pereira Sousa Varela", "Monza", 9], ["Malen", "Roma", 8], ["Raimondo", "Frosinone", 8],
-  ["Krstović", "Atalanta", 7], ["Thuram", "Inter", 6], ["Rabiot", "Milan", 5],
-  ["Calò", "Frosinone", 5], ["Douvikas", "Como", 5], ["Maldini", "Cagliari", 5], ["Cissè", "Milan", 5],
-  ["Pulisic", "Milan", 4], ["Adams", "Torino", 4], ["Martínez", "Inter", 4], ["Frattesi", "Lazio", 4],
-  ["Osmajić", "Genoa", 4], ["Isaksen", "Lazio", 4], ["Moreira", "Milan", 4], ["Pellegrino", "Fiorentina", 4],
-  ["Noslin", "Lazio", 4], ["Mastantuono", "Fiorentina", 4], ["Mora", "Roma", 4], ["De Bruyne", "Napoli", 4],
+  [
+    "Donyell Malen",
+    "Roma",
+    12
+  ],
+  [
+    "Gustavo Varela",
+    "Monza",
+    9
+  ],
+  [
+    "Antonio Raimondo",
+    "Frosinone",
+    8
+  ],
+  [
+    "Nikola Krstović",
+    "Atalanta",
+    7
+  ],
+  [
+    "Alphadjo Cissè",
+    "Milan",
+    6
+  ],
+  [
+    "Marcus Thuram",
+    "Inter",
+    6
+  ],
+  [
+    "Milutin Osmajić",
+    "Genoa",
+    6
+  ],
+  [
+    "Tijjani Noslin",
+    "Lazio",
+    6
+  ],
+  [
+    "Adrien Rabiot",
+    "Milan",
+    5
+  ],
+  [
+    "Anastasios Douvikas",
+    "Como",
+    5
+  ],
+  [
+    "Christian Pulisic",
+    "Milan",
+    5
+  ],
+  [
+    "Davide Frattesi",
+    "Lazio",
+    5
+  ],
+  [
+    "Rodrigo Mora",
+    "Roma",
+    5
+  ],
+  [
+    "Daniel Maldini",
+    "Cagliari",
+    5
+  ],
+  [
+    "Giacomo Calò",
+    "Frosinone",
+    5
+  ],
+  [
+    "Ché Adams",
+    "Torino",
+    4
+  ],
+  [
+    "Diego Moreira",
+    "Milan",
+    4
+  ],
+  [
+    "Franco Mastantuono",
+    "Fiorentina",
+    4
+  ],
+  [
+    "Gustav Isaksen",
+    "Lazio",
+    4
+  ],
+  [
+    "Lautaro Martínez",
+    "Inter",
+    4
+  ],
+  [
+    "Mateo Pellegrino",
+    "Fiorentina",
+    4
+  ],
+  [
+    "Kevin De Bruyne",
+    "Napoli",
+    4
+  ]
 ] as const;
-
 export const assistSnapshot = [
-  ["Mattia Zaccagni", 5, 2.7], ["Juan Miranda", 5, 1.2], ["Paulo Dybala", 4, 3.4],
-  ["Giorgi Kvernadze", 4, 2.2], ["Andy Diouf", 4, 1.8], ["Farès Ghedjemis", 4, 1.1],
-  ["Romano Schmid", 4, 0.9], ["Adrien Rabiot", 4, 0.8], ["Tijjani Noslin", 4, 0.6],
-  ["Matías Soulé", 3, 3.4], ["Charles De Ketelaere", 3, 2.1], ["Wesley", 3, 2.1],
-  ["Matteo Politano", 3, 1.9], ["Nicolò Cambiaghi", 3, 1.7], ["Nuno Tavares", 3, 1.6],
-  ["Nico Paz", 3, 1.3], ["Diego Moreira", 3, 1.1],
+  [
+    "Adrien Rabiot",
+    6,
+    1.1
+  ],
+  [
+    "Mattia Zaccagni",
+    5,
+    2.7
+  ],
+  [
+    "Wesley",
+    5,
+    2.3
+  ],
+  [
+    "Juan Miranda",
+    5,
+    1.2
+  ],
+  [
+    "Paulo Dybala",
+    4,
+    3.6
+  ],
+  [
+    "Giorgi Kvernadze",
+    4,
+    2.3
+  ],
+  [
+    "Andy Diouf",
+    4,
+    1.8
+  ],
+  [
+    "Yan Couto",
+    4,
+    1.6
+  ],
+  [
+    "Farès Ghedjemis",
+    4,
+    1.4
+  ],
+  [
+    "Romano Schmid",
+    4,
+    1.4
+  ],
+  [
+    "Diego Moreira",
+    4,
+    1.3
+  ],
+  [
+    "Tijjani Noslin",
+    4,
+    0.7
+  ],
+  [
+    "Matías Soulé",
+    3,
+    3.6
+  ],
+  [
+    "Matteo Politano",
+    3,
+    2.3
+  ],
+  [
+    "Nicolò Cambiaghi",
+    3,
+    2.2
+  ],
+  [
+    "Charles De Ketelaere",
+    3,
+    2.1
+  ],
+  [
+    "Edon Zhegrova",
+    3,
+    1.6
+  ],
+  [
+    "Nuno Tavares",
+    3,
+    1.6
+  ],
+  [
+    "Nico Paz",
+    3,
+    1.4
+  ],
+  [
+    "Nicola Zalewski",
+    3,
+    0.8
+  ],
+  [
+    "Rafik Belghali",
+    3,
+    0.4
+  ]
 ] as const;
