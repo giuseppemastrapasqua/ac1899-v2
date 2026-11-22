@@ -1,3 +1,4 @@
+import { isEditoriallyExcluded } from "./news-review-policy";
 import { newsScanScopeAt, type NewsScanScope } from "./news-scan-scope";
 import { sourceSendCounts, sourceHourlyLimit, distinctSourceBatch } from "./news-source-policy";
 import { resolvePublisherArticle } from "./publisher-article";
@@ -18,7 +19,7 @@ function editorialChatUrl(): string | null {
 }
 const escape = (s: string) => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
 type Editorial = { status: "ready" | "held" | "duplicate"; title?: string; body?: string[]; reason?: string; version?: string; sentAt?: string; deliveredBy?: string; recipient?: string; providerMessageId?: string; verificationNotifiedAt?: string };
-type Candidate = { story: LocalNews; context: string; discoveredAt?: string; editorial?: Editorial; sourceRetries?: number };
+type Candidate = { story: LocalNews; context: string; discoveredAt?: string; editorial?: Editorial; sourceRetries?: number; editorialReview?: { status?: string; publicUpdateApplied?: boolean }; briefRetryVersion?: number; deliveryFailure?: { code: string; at: string; attempts: number } };
 
 // Private drafts only. This worker has no archive INSERT or publishing path.
 export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds: string[] = [], scanScope: NewsScanScope = newsScanScopeAt(checkedAt)) {
@@ -60,7 +61,10 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
   const deferredBySource: Record<string, number> = {};
   const pending = (queue.data ?? []).filter(row => {
     const c = row.candidate as Candidate;
-    const eligible = (recovering(row) || ((isForeignNewsSource(c.story.source) ? "Estero" : "Italia") === scanScope && isCurrentNewsWindow(c.story.date, checkedAt) && checkedAt - Date.parse(c.story.date) <= 60 * 60 * 1000)) && !(c.story.source === "Pianeta Milan" && pianetaSent >= 2) && !known.has(row.id) && (!c.editorial || (recovering(row) && c.editorial.status === "held" && c.editorial.reason?.startsWith("Fonte integrale insufficiente")) || canRetrySource(c, row.attempted_at) || (c.editorial.status === "ready" && !c.editorial.sentAt));
+    if (isEditoriallyExcluded(c.editorialReview)) return false;
+    if (c.deliveryFailure && (c.deliveryFailure.attempts >= 3 || checkedAt - Date.parse(c.deliveryFailure.at) < 5 * 60 * 1000)) return false;
+    const legacyUnexplainedHold = c.editorial?.status === "held" && c.editorial.reason === "Materiale non sufficiente o non pertinente" && c.briefRetryVersion !== 5;
+    const eligible = (recovering(row) || ((isForeignNewsSource(c.story.source) ? "Estero" : "Italia") === scanScope && isCurrentNewsWindow(c.story.date, checkedAt) && checkedAt - Date.parse(c.story.date) <= 60 * 60 * 1000)) && !(c.story.source === "Pianeta Milan" && pianetaSent >= 2) && !known.has(row.id) && (!c.editorial || legacyUnexplainedHold || (recovering(row) && c.editorial.status === "held" && c.editorial.reason?.startsWith("Fonte integrale insufficiente")) || canRetrySource(c, row.attempted_at) || (c.editorial.status === "ready" && !c.editorial.sentAt));
     if (!eligible) return false;
     if (!recovering(row) && (sentCounts.get(c.story.source) ?? 0) >= sourceHourlyLimit(c.story.source)) {
       deferredBySource[c.story.source] = (deferredBySource[c.story.source] ?? 0) + 1;
@@ -81,11 +85,15 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
   const result = { pending: pending.length, drafted: 0, sent: 0, held: 0, duplicates: 0, failed: 0, notified: 0, mailConfigured: !!process.env.RESEND_API_KEY && !!recipient,
     deferredBySource, sourceOutcomes: [] as { id: string; source: string; outcome: string; reason?: string }[] };
   const deadline = Date.now() + 35000;
-  for (const row of distinctSourceBatch(pending, 2)) {
+  for (const row of distinctSourceBatch(pending, 4)) {
     const c = row.candidate as Candidate;
     if (Date.now() > deadline - (c.editorial?.status === "ready" ? 9000 : 20000)) break;
     if (c.story.source === "Pianeta Milan" && pianetaSent >= 2) continue;
     try {
+      if (c.editorial?.status === "held" && c.editorial.reason === "Materiale non sufficiente o non pertinente" && c.briefRetryVersion !== 5) {
+        c.briefRetryVersion = 5;
+        delete c.editorial;
+      }
       if (canRetrySource(c, row.attempted_at) || (recovering(row) && c.editorial?.status === "held" && c.editorial.reason?.startsWith("Fonte integrale insufficiente"))) { c.sourceRetries = (c.sourceRetries ?? 0) + 1; delete c.editorial; }
       if (!c.editorial) {
         if (!c.story.coverSource && c.story.publisherHost) c.story.coverSource = await resolvePublisherArticle(c.story.publisherHost, c.story.title);
@@ -99,11 +107,12 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
         } else {
           const brief = await generateBrief(c.story.title, context.slice(0,9000), related.filter(x => x.id !== row.id));
           if (brief && "duplicateOf" in brief) { c.editorial = { status: "duplicate", reason: brief.duplicateOf }; result.duplicates++; }
+          else if (brief && "holdReason" in brief) { c.editorial = { status: "held", reason: "Scarto editoriale: " + brief.holdReason }; result.held++; }
           else if (brief && "body" in brief) {
             c.editorial = { status: "ready", title: brief.title, body: brief.body, version: createHash("sha256").update(JSON.stringify(brief)).digest("hex") };
             related.push({ id: row.id, title: brief.title, date: c.story.date, summary: brief.body.join(" ").slice(0,800) });
             result.drafted++;
-          } else { c.editorial = { status: "held", reason: "Materiale non sufficiente o non pertinente" }; result.held++; }
+          } else { throw new Error("Riscrittura senza esito classificato"); }
         }
         const saved = await client.from("ac1899_news_queue").update({ candidate: c, attempted_at: new Date().toISOString() }).eq("id",row.id);
         if (saved.error) throw saved.error;
@@ -138,6 +147,7 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
       });
       if (!response.ok) throw new Error("Invio bozze HTTP " + response.status);
       const receipt = typeof response.json === "function" ? await response.json() as {id?:string} : {};
+      delete c.deliveryFailure;
       e.sentAt = new Date().toISOString();
       e.deliveredBy = "resend";
       e.recipient = recipient;
@@ -147,7 +157,16 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
       result.sent++;
       result.sourceOutcomes.push({id:row.id,source:c.story.source,outcome:"sent"});
       if (c.story.source === "Pianeta Milan") pianetaSent++;
-    } catch (error) { result.failed++; result.sourceOutcomes.push({id:row.id,source:c.story.source,outcome:"failed",reason:error instanceof Error?error.message:"failed"}); console.error("[ac1899-drafts]",row.id,error instanceof Error ? error.message : "failed"); }
+    } catch (error) {
+      const status = typeof error === "object" && error !== null && "status" in error && typeof error.status === "number" ? error.status : undefined;
+      const code = status ? "Servizio riscrittura/invio HTTP " + status
+        : error instanceof Error && error.message.startsWith("Riscrittura") ? error.message : "Errore tecnico nella preparazione o nell’invio";
+      c.deliveryFailure = { code, at: new Date().toISOString(), attempts: (c.deliveryFailure?.attempts ?? 0) + 1 };
+      await client.from("ac1899_news_queue").update({ candidate: c, attempted_at: c.deliveryFailure.at }).eq("id", row.id);
+      result.failed++;
+      result.sourceOutcomes.push({ id: row.id, source: c.story.source, outcome: "failed", reason: code });
+      console.error("[ac1899-drafts]", row.id, code);
+    }
   }
   return result;
 }
