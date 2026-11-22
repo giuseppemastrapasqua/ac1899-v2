@@ -46,7 +46,7 @@ export default async function Home() {
   const fan = fanResult.data;
   const all: Story[] = [
     ...(fan ? [{title:fan.title,source:fan.author_name,date:fan.published_at,category:"Diamo voce ai tifosi",image:fan.image_url,href:`/milan-sui-social/${fan.id}`}] : []),
-    ...local.map(story => ({ ...story, href: localNewsHref(story.id) })),
+    ...local.map(story => ({ ...story, source: story.hideSource ? "" : story.source, href: localNewsHref(story.id) })),
     ...(editorialResult.data ?? []).map(story => ({ title: story.title, source: "Redazione AC1899", date: story.created_at, category: story.category, image: story.image_url, href: `/news/${story.id}` })),
   ];
   const seen = new Set<string>();

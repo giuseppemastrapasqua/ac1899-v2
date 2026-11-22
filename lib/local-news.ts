@@ -13,6 +13,7 @@ import { getOfficialMilanNews } from "./acmilan-news";
 
 export type LocalNews = {
   id: string; title: string; source: string; date: string; category: string;
+  hideSource?: boolean;
   body: string[]; publisherHost?: string; edition?: "Italia" | "Estero"; coverSource?: string; sourceCountry?: string;
 };
 

@@ -39,8 +39,8 @@ async function getEditorialArchive() {
 export default async function NewsPage({ searchParams }: { searchParams: Promise<{ q?: string; categoria?: string }> }) {
   const filters = await searchParams;
   const [local, editorial] = await Promise.all([getLocalNews(), getEditorialArchive()]);
-  const translated = await Promise.all(local.map(async ({ id, title, date, source, category, coverSource }) => ({
-    title, date, source, category, href: localNewsHref(id),
+  const translated = await Promise.all(local.map(async ({ id, title, date, source, category, coverSource, hideSource }) => ({
+    title, date, source: hideSource ? "" : source, category, href: localNewsHref(id),
     image: coverSource ? await getOfficialMilanCover(coverSource) : undefined,
   })));
   const entries = [...translated, ...editorial].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
