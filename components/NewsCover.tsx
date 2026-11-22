@@ -36,7 +36,9 @@ export default function NewsCover({ image, title, category }: { image?: string; 
     );
   }
 
-  const theme = themes.find(({ pattern }) => pattern.test(title + " " + (category ?? "")))
+  const theme = /^editoriale$/i.test(category ?? "")
+    ? { key: "analysis", label: "Notizie Milan" }
+    : themes.find(({ pattern }) => pattern.test(title + " " + (category ?? "")))
     ?? { key: "analysis", label: "Notizie Milan" };
 
   return (
