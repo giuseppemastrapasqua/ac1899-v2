@@ -42,7 +42,10 @@ export default async function Home() {
     supabase.from("creator_videos").select("id,title,creator,youtube_url,published_at").order("published_at", { ascending: false }).limit(3).abortSignal(AbortSignal.timeout(5000)),
   ]);
   const rabdoEditorials = await getRabdoEditorials();
+  const fanResult = await supabase.from("ac1899_fan_published").select("id,title,author_name,image_url,published_at").eq("id", "7348933b-2241-4c1d-a1e2-3b50bae43f2b").maybeSingle();
+  const fan = fanResult.data;
   const all: Story[] = [
+    ...(fan ? [{title:fan.title,source:fan.author_name,date:fan.published_at,category:"Diamo voce ai tifosi",image:fan.image_url,href:`/milan-sui-social/${fan.id}`}] : []),
     ...local.map(story => ({ ...story, href: localNewsHref(story.id) })),
     ...(editorialResult.data ?? []).map(story => ({ title: story.title, source: "Redazione AC1899", date: story.created_at, category: story.category, image: story.image_url, href: `/news/${story.id}` })),
   ];
