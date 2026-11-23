@@ -1,9 +1,9 @@
 import Link from "next/link";
 
 const metrics = [
-  { label: "Gol finali", values: [5, 1], scale: 5, unit: "", note: "Cinque reti rossonere e tre punti a San Siro." },
-  { label: "Gol nel primo tempo", values: [2, 1], scale: 2, unit: "", note: "Calvani (autogol) e Ramos; Masini riapre la gara." },
-  { label: "Gol nella ripresa", values: [3, 0], scale: 3, unit: "", note: "Jashari, Cissé e Pulisic chiudono il confronto." },
+  { label: "Tiri in porta", values: [8, 3], scale: 8, unit: "", note: "Milan più preciso: 8 nello specchio su 12 conclusioni, contro 3 su 15." },
+  { label: "Gol attesi (xG)", values: [2.5, 1.03], scale: 3, unit: "", note: "Totali finali del modello riportato da bet365 News." },
+  { label: "Grandi occasioni", values: [5, 3], scale: 5, unit: "", note: "Cinque opportunità rossonere; il Frosinone resta pericoloso." },
 ];
 
 export default function MatchThreeNumbers() {
@@ -25,7 +25,7 @@ export default function MatchThreeNumbers() {
       </figure>)}
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="text-xs text-gray-600">Fonte: MilanNews (Italia) · Finale. Tiri e xG in attesa di verifica.</p>
+      <p className="text-xs text-gray-600">Fonti: Sky Sport (tiri in porta), bet365 News (xG e grandi occasioni) · Finale · Verifica del 23 novembre 2026.</p>
       <Link className="font-semibold" href="/campionato/analisi#match-analyst">Leggi l’analisi completa →</Link>
     </div>
   </section>;
