@@ -15,6 +15,16 @@ export async function POST(request: Request) {
   }
   try {
     const body = await request.json().catch(() => ({}));
+    if (typeof body.verifyEmailId === "string" && /^[0-9a-f-]{36}$/i.test(body.verifyEmailId)) {
+      if (!process.env.RESEND_API_KEY) return Response.json({ ok: false }, { status: 503 });
+      const response = await fetch("https://api.resend.com/emails/" + body.verifyEmailId, {
+        headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY },
+        signal: AbortSignal.timeout(8000), cache: "no-store",
+      });
+      if (!response.ok) return Response.json({ ok: false, status: response.status }, { status: 502 });
+      const receipt = await response.json();
+      return Response.json({ ok: true, emailId: receipt.id, lastEvent: receipt.last_event, createdAt: receipt.created_at });
+    }
     const recoverIds: string[] = Array.isArray(body.recoverIds) ? body.recoverIds.filter((id: unknown): id is string => typeof id === "string" && id.length < 150).slice(0, 4) : [];
     const scanScope = body.scanScope === "Estero" || body.scanScope === "Italia" ? body.scanScope : newsScanScopeAt(Date.now());
     let report: IngestionReport | undefined;

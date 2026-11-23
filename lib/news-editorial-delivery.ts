@@ -62,9 +62,9 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
   const pending = (queue.data ?? []).filter(row => {
     const c = row.candidate as Candidate;
     if (isEditoriallyExcluded(c.editorialReview)) return false;
-    if (c.deliveryFailure && (c.deliveryFailure.attempts >= 3 || checkedAt - Date.parse(c.deliveryFailure.at) < 5 * 60 * 1000)) return false;
+    if (!recovering(row) && c.deliveryFailure && (c.deliveryFailure.attempts >= 3 || checkedAt - Date.parse(c.deliveryFailure.at) < 5 * 60 * 1000)) return false;
     const legacyUnexplainedHold = c.editorial?.status === "held" && c.editorial.reason === "Materiale non sufficiente o non pertinente" && c.briefRetryVersion !== 5;
-    const eligible = (recovering(row) || ((isForeignNewsSource(c.story.source) ? "Estero" : "Italia") === scanScope && isCurrentNewsWindow(c.story.date, checkedAt) && checkedAt - Date.parse(c.story.date) <= 60 * 60 * 1000)) && !(c.story.source === "Pianeta Milan" && pianetaSent >= 2) && !known.has(row.id) && (!c.editorial || legacyUnexplainedHold || (recovering(row) && c.editorial.status === "held" && c.editorial.reason?.startsWith("Fonte integrale insufficiente")) || canRetrySource(c, row.attempted_at) || (c.editorial.status === "ready" && !c.editorial.sentAt));
+    const eligible = (recovering(row) || ((isForeignNewsSource(c.story.source) ? "Estero" : "Italia") === scanScope && isCurrentNewsWindow(c.story.date, checkedAt) && checkedAt - Date.parse(c.story.date) <= 60 * 60 * 1000)) && !(c.story.source === "Pianeta Milan" && pianetaSent >= 2) && !known.has(row.id) && (!c.editorial || legacyUnexplainedHold || (recovering(row) && c.editorial.status === "held") || canRetrySource(c, row.attempted_at) || (c.editorial.status === "ready" && !c.editorial.sentAt));
     if (!eligible) return false;
     if (!recovering(row) && (sentCounts.get(c.story.source) ?? 0) >= sourceHourlyLimit(c.story.source)) {
       deferredBySource[c.story.source] = (deferredBySource[c.story.source] ?? 0) + 1;
@@ -84,17 +84,17 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
   });
   const result = { pending: pending.length, drafted: 0, sent: 0, held: 0, duplicates: 0, failed: 0, notified: 0, mailConfigured: !!process.env.RESEND_API_KEY && !!recipient,
     deferredBySource, sourceOutcomes: [] as { id: string; source: string; outcome: string; reason?: string }[] };
-  const deadline = Date.now() + 35000;
+  const deadline = Date.now() + 40000;
   for (const row of distinctSourceBatch(pending, 4)) {
     const c = row.candidate as Candidate;
-    if (Date.now() > deadline - (c.editorial?.status === "ready" ? 9000 : 20000)) break;
+    if (Date.now() > deadline - (c.editorial?.status === "ready" ? 9000 : 32000)) break;
     if (c.story.source === "Pianeta Milan" && pianetaSent >= 2) continue;
     try {
       if (c.editorial?.status === "held" && c.editorial.reason === "Materiale non sufficiente o non pertinente" && c.briefRetryVersion !== 5) {
         c.briefRetryVersion = 5;
         delete c.editorial;
       }
-      if (canRetrySource(c, row.attempted_at) || (recovering(row) && c.editorial?.status === "held" && c.editorial.reason?.startsWith("Fonte integrale insufficiente"))) { c.sourceRetries = (c.sourceRetries ?? 0) + 1; delete c.editorial; }
+      if (canRetrySource(c, row.attempted_at) || (recovering(row) && c.editorial?.status === "held")) { c.sourceRetries = (c.sourceRetries ?? 0) + 1; delete c.editorial; }
       if (!c.editorial) {
         if (!c.story.coverSource && c.story.publisherHost) c.story.coverSource = await resolvePublisherArticle(c.story.publisherHost, c.story.title);
         const context = c.story.coverSource ? await articleContext(c.story.coverSource, c.context) : c.context;
