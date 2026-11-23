@@ -53,6 +53,10 @@ export default async function Home() {
   const sorted = all.filter(story => !isTestArticle(story.title) && Number.isFinite(Date.parse(story.date)) && Date.parse(story.date) <= Date.now())
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date) || a.href.localeCompare(b.href))
     .filter(story => { const key = story.title.toLocaleLowerCase("it").replace(/[^\p{L}\p{N}]/gu, ""); if (seen.has(key)) return false; seen.add(key); return true; });
+  // Rabdo: keep both morning pieces in the opening until 11:00 Rome today.
+  const morningPins = Date.now() < Date.parse("2026-11-23T11:00:00+01:00")
+    ? new Set(["/news/13", "/news/14"]) : new Set<string>();
+  sorted.sort((a,b) => Number(morningPins.has(b.href)) - Number(morningPins.has(a.href)) || Date.parse(b.date) - Date.parse(a.date));
   const featured = await Promise.all(sorted.slice(0, 12).map(async story => ({ ...story,
     image: story.image || (story.coverSource ? await getOfficialMilanCover(story.coverSource) : undefined),
   })));
