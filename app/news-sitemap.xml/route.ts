@@ -1,3 +1,4 @@
+import { createClient } from "@supabase/supabase-js";
 import { getLocalNews, localNewsHref } from "../../lib/local-news";
 import { siteUrl } from "../../lib/site-seo";
 import { supabase } from "../../lib/supabase";
@@ -11,7 +12,11 @@ export async function GET() {
   const since = new Date(now.getTime() - 48 * 60 * 60 * 1000).toISOString();
   const entries: { path: string; title: string; date: string }[] = [];
   const visible = new Set((await getLocalNews()).map(story => story.id));
-  const archive = await supabase.from("ac1899_news_archive").select("id,story,published_at")
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) throw new Error("News sitemap: configurazione server assente");
+  const archiveClient = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const archive = await archiveClient.from("ac1899_news_archive").select("id,story,published_at")
     .gte("published_at", since).lte("published_at", now.toISOString()).order("published_at", { ascending: false }).limit(1000);
   if (archive.error) throw new Error("News sitemap: archivio non disponibile");
   for (const item of archive.data || []) {
