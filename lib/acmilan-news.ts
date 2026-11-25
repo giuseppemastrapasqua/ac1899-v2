@@ -61,6 +61,8 @@ export async function getOfficialMilanNews(): Promise<OfficialMilanNews[]> {
 }
 
 export async function getOfficialMilanCover(url: string): Promise<string | undefined> {
+  // First-party editorial artwork is already a cover, not a publisher HTML page.
+  if (/^https:\/\/ac1899\.it\/images\/[a-z0-9][a-z0-9-]*\.(?:webp|png|jpe?g)$/i.test(url)) return url;
   try {
     const response = await fetch(url, {
       next: { revalidate: 86400 },
