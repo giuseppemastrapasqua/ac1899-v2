@@ -34,17 +34,23 @@ export async function POST(request: Request) {
       return { publishedIds: [] as string[], checked: 0, verified: 0, held: 0, failed: 1 };
     });
     let report: IngestionReport | undefined;
-    const stories = await getLocalNews({ ingest: true, scanScope, onReport: value => { report = value; } });
-    const [delivery, publication] = await Promise.all([
-      deliverEditorialDrafts(report ? Date.parse(report.checkedAt) : Date.now(), recoverIds, scanScope),
-      publicationTask,
-    ]);
+    const editorialTask = getLocalNews({ ingest: true, scanScope, onReport: value => { report = value; } })
+      .then(async stories => {
+        const delivery = await deliverEditorialDrafts(report ? Date.parse(report.checkedAt) : Date.now(), recoverIds, scanScope);
+        return { archiveEntries: stories.length, delivery };
+      })
+      .catch(error => {
+        console.error("[ac1899-news] Controllo fallito", error instanceof Error ? error.message : "unknown");
+        return { archiveEntries: null, delivery: null };
+      });
+    const [{ archiveEntries, delivery }, publication] = await Promise.all([editorialTask, publicationTask]);
     if (report) {
       report.persisted = publication.publishedIds.length;
       report.publishedIds = publication.publishedIds;
     }
-    const ok = !!report?.rewriteConfigured && report.failed === 0 && delivery.failed === 0 && delivery.mailConfigured && publication.failed === 0;
-    return Response.json({ ok, archiveEntries: stories.length + publication.publishedIds.length, report, delivery, publication }, { status: ok ? 200 : 503 });
+    const ok = !!report?.rewriteConfigured && report.failed === 0 &&
+      !!delivery?.mailConfigured && delivery.failed === 0 && publication.failed === 0;
+    return Response.json({ ok, archiveEntries, report, delivery, publication }, { status: ok ? 200 : 503 });
   } catch (error) {
     console.error("[ac1899-news] Controllo fallito", error instanceof Error ? error.message : "unknown");
     return Response.json({ ok: false, error: "Controllo non completato. Consultare i log di acquisizione." }, { status: 503 });

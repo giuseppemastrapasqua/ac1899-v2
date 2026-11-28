@@ -66,10 +66,10 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
     if (isEditoriallyExcluded(c.editorialReview)) return false;
     if (!recovering(row) && c.deliveryFailure && (c.deliveryFailure.attempts >= 3 || checkedAt - Date.parse(c.deliveryFailure.at) < 5 * 60 * 1000)) return false;
     const live = published.get(row.id);
-    if (live && !c.editorial?.sentAt && isCurrentNewsWindow(live.date, checkedAt) && checkedAt - Date.parse(live.date) <= 60 * 60 * 1000) return true;
+    const publishedEligible = live && !c.editorial?.sentAt && isCurrentNewsWindow(live.date, checkedAt) && checkedAt - Date.parse(live.date) <= 60 * 60 * 1000;
     const legacyUnexplainedHold = c.editorial?.status === "held" && c.editorial.reason === "Materiale non sufficiente o non pertinente" && c.briefRetryVersion !== 5;
-    const eligible = (recovering(row) || ((isForeignNewsSource(c.story.source) ? "Estero" : "Italia") === scanScope && isCurrentNewsWindow(c.story.date, checkedAt) && checkedAt - Date.parse(c.story.date) <= 60 * 60 * 1000)) && !(c.story.source === "Pianeta Milan" && pianetaSent >= 2) && !known.has(row.id) && (!c.editorial || legacyUnexplainedHold || (recovering(row) && c.editorial.status === "held") || canRetrySource(c, row.attempted_at) || (c.editorial.status === "ready" && !c.editorial.sentAt));
-    if (!eligible) return false;
+    const draftEligible = (recovering(row) || ((isForeignNewsSource(c.story.source) ? "Estero" : "Italia") === scanScope && isCurrentNewsWindow(c.story.date, checkedAt) && checkedAt - Date.parse(c.story.date) <= 60 * 60 * 1000)) && !known.has(row.id) && (!c.editorial || legacyUnexplainedHold || (recovering(row) && c.editorial.status === "held") || canRetrySource(c, row.attempted_at) || (c.editorial.status === "ready" && !c.editorial.sentAt));
+    if ((!draftEligible && !publishedEligible) || (c.story.source === "Pianeta Milan" && pianetaSent >= 2)) return false;
     if (!recovering(row) && (sentCounts.get(c.story.source) ?? 0) >= sourceHourlyLimit(c.story.source)) {
       deferredBySource[c.story.source] = (deferredBySource[c.story.source] ?? 0) + 1;
       return false;
