@@ -1,5 +1,6 @@
 import { newsScanScopeAt } from "../../../lib/news-scan-scope";
 import { timingSafeEqual } from "node:crypto";
+import { setTimeout as wait } from "node:timers/promises";
 import { getLocalNews, type IngestionReport } from "../../../lib/local-news";
 
 import { deliverEditorialDrafts } from "../../../lib/news-editorial-delivery";
@@ -28,22 +29,30 @@ export async function POST(request: Request) {
     }
     const recoverIds: string[] = Array.isArray(body.recoverIds) ? body.recoverIds.filter((id: unknown): id is string => typeof id === "string" && id.length < 150).slice(0, 4) : [];
     const scanScope = body.scanScope === "Estero" || body.scanScope === "Italia" ? body.scanScope : newsScanScopeAt(Date.now());
-    // Publish candidates already in the queue while this cycle discovers the next ones.
-    const publicationTask = publishVerifiedNews(Date.now()).catch(error => {
-      console.error("[ac1899-publication]", error instanceof Error ? error.message : "unknown");
-      return { publishedIds: [] as string[], checked: 0, verified: 0, held: 0, failed: 1 };
-    });
+    const startedAt = Date.now();
     let report: IngestionReport | undefined;
-    const editorialTask = getLocalNews({ ingest: true, scanScope, onReport: value => { report = value; } })
-      .then(async stories => {
-        const delivery = await deliverEditorialDrafts(report ? Date.parse(report.checkedAt) : Date.now(), recoverIds, scanScope);
-        return { archiveEntries: stories.length, delivery };
-      })
+    const acquisition = getLocalNews({ ingest: true, scanScope, onReport: value => { report = value; } })
       .catch(error => {
-        console.error("[ac1899-news] Controllo fallito", error instanceof Error ? error.message : "unknown");
-        return { archiveEntries: null, delivery: null };
+        console.error("[ac1899-news] Acquisizione fallita", error instanceof Error ? error.message : "unknown");
+        return null;
       });
-    const [{ archiveEntries, delivery }, publication] = await Promise.all([editorialTask, publicationTask]);
+
+    // Normal scans can publish their own queue entries. A slow source cannot stop the existing queue.
+    const publicationTask = Promise.race([acquisition, wait(8000, undefined, { ref: false })])
+      .then(() => publishVerifiedNews(Date.now(), startedAt + 53500))
+      .catch(error => {
+        console.error("[ac1899-publication]", error instanceof Error ? error.message : "unknown");
+        return { publishedIds: [] as string[], checked: 0, verified: 0, held: 0, failed: 1, outcomes: [] };
+      });
+    const deliveryTask = acquisition.then(stories => {
+      if (!stories) return null;
+      return deliverEditorialDrafts(report ? Date.parse(report.checkedAt) : Date.now(), recoverIds, scanScope);
+    }).catch(error => {
+      console.error("[ac1899-drafts] Invio non completato", error instanceof Error ? error.message : "unknown");
+      return null;
+    });
+    const [stories, delivery, publication] = await Promise.all([acquisition, deliveryTask, publicationTask]);
+    const archiveEntries = stories?.length ?? null;
     if (report) {
       report.persisted = publication.publishedIds.length;
       report.publishedIds = publication.publishedIds;
