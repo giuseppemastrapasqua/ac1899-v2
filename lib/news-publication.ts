@@ -63,9 +63,9 @@ type QueueCandidate = {
 };
 
 async function verifyArticle(source: LocalNews, text: string, brief: { title: string; body: string[] }, related: RelatedBrief[], checkedAt: number) {
-  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 9000, maxRetries: 0 });
-  const response = await client.chat.completions.create({
-    model: "gpt-4.1-mini", temperature: 0, max_completion_tokens: 220,
+  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 9500, maxRetries: 0 });
+  const params = {
+    temperature: 0, max_completion_tokens: 350,
     response_format: { type: "json_schema", json_schema: { name: "ac1899_publication_check", strict: true, schema: {
       type: "object", additionalProperties: false,
       properties: { publish: { type: "boolean" }, evidence: { type: "string" } },
@@ -85,6 +85,14 @@ async function verifyArticle(source: LocalNews, text: string, brief: { title: st
       source: source.source, sourceTitle: source.title, sourceDate: source.date, checkedAt: new Date(checkedAt).toISOString(), text, brief,
       alreadyPublished: relevantBriefs(brief.title, related),
     }) }],
+  } as const;
+  const validate = (model: string, timeout: number) => client.chat.completions.create({
+    ...params, model, messages: [...params.messages],
+  }, { timeout });
+  const response = await validate("gpt-4.1-mini", 9500).catch(error => {
+    if (!(error instanceof OpenAI.APIConnectionError) &&
+        !(error instanceof OpenAI.APIError && (error.status === 429 || (error.status ?? 0) >= 500))) throw error;
+    return validate("gpt-4o-mini", 6000);
   });
   const message = response.choices[0]?.message;
   if (!message?.content || message.refusal) return false;
@@ -97,7 +105,7 @@ export async function publishVerifiedNews(checkedAt: number) {
   const result = { publishedIds: [] as string[], checked: 0, verified: 0, held: 0, failed: 0 };
   if (!process.env.OPENAI_API_KEY) return { ...result, failed: 1 };
   const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
-    auth: { persistSession: false }, global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(5000) }) },
+    auth: { persistSession: false }, global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(3500) }) },
   });
   const [queue, archive] = await Promise.all([
     client.from("ac1899_news_queue").select("id,candidate").gte("candidate->story->>date", new Date(checkedAt - maxAge).toISOString())
@@ -161,15 +169,24 @@ export async function publishVerifiedNews(checkedAt: number) {
     return { id, ...draft, source: story.source, category: story.category, edition: publisher.country === "IT" ? "Italia" : "Estero",
       publisherHost: publisher.host, coverSource: url, sourcePublishedAt, sourceCountry: countries.of(publisher.country), automaticallyPublished: true };
   }));
-  const accepted = proposals.flatMap(item => {
-    if (item.status === "rejected") result.failed++;
+  const accepted = proposals.flatMap((item, i) => {
+    if (item.status === "rejected") {
+      result.failed++;
+      const error = item.reason;
+      console.warn("[ac1899-publication] Verifica non completata", selected[i].id,
+        error instanceof OpenAI.APIError ? { status: error.status, code: error.code } :
+          { code: error instanceof Error ? error.name : "unknown" });
+    }
     else if (item.value) return [item.value];
     else result.held++;
     return [];
   });
   if (!accepted.length) return result;
   const latest = await client.from("ac1899_news_archive").select("id,story").order("published_at", { ascending: false }).limit(25);
-  if (latest.error) return { ...result, failed: result.failed + accepted.length };
+  if (latest.error) {
+    console.error("[ac1899-publication] Lettura archivio", latest.error.code);
+    return { ...result, failed: result.failed + accepted.length };
+  }
   const recent = [...latest.data];
   const date = new Date().toISOString();
   const batch = accepted.flatMap(story => {
@@ -184,7 +201,9 @@ export async function publishVerifiedNews(checkedAt: number) {
   if (!batch.length) return result;
   const outcome = await client.from("ac1899_news_archive")
     .upsert(batch, { onConflict: "id", ignoreDuplicates: true }).select("id");
-  if (outcome.error) result.failed += batch.length;
-  else result.publishedIds = outcome.data.map(row => row.id);
+  if (outcome.error) {
+    result.failed += batch.length;
+    console.error("[ac1899-publication] Scrittura archivio", outcome.error.code);
+  } else result.publishedIds = outcome.data.map(row => row.id);
   return result;
 }
