@@ -63,23 +63,30 @@ type QueueCandidate = {
 
 type ReviewDecision = "approved" | "duplicate" | "irrelevant" | "stale" | "rewrite" | "evidence_missing";
 
-function evidenceKey(value: string) {
-  return cleanArticleText(value).normalize("NFKC").replace(/[’‘]/g, "'").replace(/[“”]/g, '"')
-    .replace(/\\(["'])/g, "$1").trim();
+function sourcePassages(text: string) {
+  const words = text.split(/\s+/);
+  const passages: Record<string, string> = {};
+  // Overlap so a fact that crosses a boundary remains in one selectable passage.
+  for (let start = 0; start < words.length; start += 36) {
+    passages["p" + (start / 36 + 1)] = words.slice(start, start + 48).join(" ");
+    if (start + 48 >= words.length) break;
+  }
+  return passages;
 }
 
 async function verifyArticle(source: LocalNews, text: string, brief: { title: string; body: string[] },
   related: RelatedBrief[], checkedAt: number, signal: AbortSignal): Promise<ReviewDecision> {
   const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 9500, maxRetries: 0 });
+  const passages = sourcePassages(text);
   const params = {
     temperature: 0, max_completion_tokens: 350,
     response_format: { type: "json_schema", json_schema: { name: "ac1899_publication_check", strict: true, schema: {
       type: "object", additionalProperties: false,
       properties: {
         decision: { type: "string", enum: ["approved", "duplicate", "irrelevant", "stale", "rewrite"] },
-        evidence: { type: "string" },
+        evidenceId: { type: "string", enum: ["", ...Object.keys(passages)] },
       },
-      required: ["decision", "evidence"],
+      required: ["decision", "evidenceId"],
     } } },
     messages: [{ role: "system", content: [
       "Controlla una bozza destinata a una pubblicazione giornalistica su AC1899.it.",
@@ -90,28 +97,32 @@ async function verifyArticle(source: LocalNews, text: string, brief: { title: st
       "Usa stale per un fatto già superato presentato come attuale, per esempio un’anteprima di una partita conclusa, e irrelevant se il fatto non riguarda il Milan.",
       "Usa rewrite se la bozza contiene affermazioni, attributi o date non supportati, un’indiscrezione senza condizionale, una citazione non verificata o testo copiato.",
       "Usa approved se il fatto nuovo è pertinente e tutte le affermazioni della bozza sono sostenute dalla fonte e attribuite. Gli articoli già online servono solo per evitare duplicati.",
-      "Per approved copia in evidence da 30 a 180 caratteri consecutivi del testo originale che sostengono il fatto nuovo. Negli altri casi lascia evidence vuoto.",
+      "Verifica tutti i paragrafi contro sourcePassages. Per approved scegli come evidenceId la chiave del passaggio testuale che documenta il fatto nuovo principale. Negli altri casi usa una stringa vuota.",
     ].join(" ") }, { role: "user", content: JSON.stringify({
-      source: source.source, sourceTitle: source.title, sourceDate: source.date, category: source.category, checkedAt: new Date(checkedAt).toISOString(), text, brief,
+      source: source.source, sourceTitle: source.title, sourceDate: source.date, category: source.category, checkedAt: new Date(checkedAt).toISOString(), sourcePassages: passages, brief,
       alreadyPublished: relevantBriefs(brief.title, related),
     }) }],
   } as const;
-  const validate = (model: string, timeout: number) => client.chat.completions.create({
-    ...params, model, messages: [...params.messages],
-  }, { timeout, signal });
-  const response = await validate("gpt-4.1-mini", 9500).catch(error => {
+  async function validate(model: string, timeout: number) {
+    const response = await client.chat.completions.create({
+      ...params, model, messages: [...params.messages],
+    }, { timeout, signal });
+    const message = response.choices[0]?.message;
+    if (message?.refusal) return { decision: "rewrite", evidenceId: "" } as const;
+    if (!message?.content) throw new SyntaxError("Risposta di verifica vuota");
+    const verdict = JSON.parse(message.content) as { decision?: ReviewDecision; evidenceId?: string };
+    if (!verdict || !verdict.decision || !["approved", "duplicate", "irrelevant", "stale", "rewrite"].includes(verdict.decision) ||
+      typeof verdict.evidenceId !== "string") throw new SyntaxError("Risposta di verifica incompleta");
+    return { decision: verdict.decision, evidenceId: verdict.evidenceId };
+  }
+  const verdict = await validate("gpt-4.1-mini", 9500).catch(error => {
     if (signal.aborted) throw error;
-    if (!(error instanceof OpenAI.APIConnectionError) &&
+    if (!(error instanceof SyntaxError) && !(error instanceof OpenAI.APIConnectionError) &&
         !(error instanceof OpenAI.APIError && (error.status === 429 || (error.status ?? 0) >= 500))) throw error;
     return validate("gpt-4o-mini", 6000);
   });
-  const message = response.choices[0]?.message;
-  if (!message?.content || message.refusal) return "rewrite";
-  const verdict = JSON.parse(message.content) as { decision: ReviewDecision; evidence: string };
   if (verdict.decision !== "approved") return verdict.decision;
-  const evidence = evidenceKey(verdict.evidence);
-  return evidence.length >= 30 && evidence.length <= 180 && evidenceKey(text).includes(evidence)
-    ? "approved" : "evidence_missing";
+  return Object.hasOwn(passages, verdict.evidenceId) ? "approved" : "evidence_missing";
 }
 
 type Outcome = { id: string; status: string };

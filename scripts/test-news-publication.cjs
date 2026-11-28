@@ -85,11 +85,14 @@ test("revises a rejected brief, records final outcomes and avoids duplicate writ
   class OpenAI {
     static APIError = Error;
     static APIConnectionError = Error;
-    chat = {completions: {create: async () => ({choices: [{message: {
-      content: JSON.stringify(++reviewCount === 1 ? {decision:"rewrite", evidence:""} : {
-        decision:"approved", evidence:"Il trequartista ha raccontato l'interesse del Milan e spiegato di aver scelto il Como per crescere.",
-      }),
-    }}]})}};
+    chat = {completions: {create: async ({messages}) => {
+      assert.ok(JSON.parse(messages[1].content).sourcePassages.p1.includes(text));
+      reviewCount++;
+      const review = reviewCount === 2 ? {decision:"rewrite", evidenceId:""} :
+        {decision:"approved", evidenceId:"p1"};
+      return {choices: [{message: {content: reviewCount === 1 ? "{" : JSON.stringify(review)}}]};
+    }}};
+
   }
   const job = load("lib/news-publication.ts", {
     "@supabase/supabase-js": {createClient: () => ({from})},
@@ -108,6 +111,7 @@ test("revises a rejected brief, records final outcomes and avoids duplicate writ
   });
   const result = await job.publishVerifiedNews(now);
   assert.equal(result.publishedIds.join(), "valid");
+  assert.equal(reviewCount, 3);
   assert.equal(archive[0].story.body[0], "Liberali ha spiegato perché ha scelto il Como.");
   assert.equal(outcomes.get("valid"), "published");
   assert.equal(outcomes.get("old"), "source_metadata_unverified");
