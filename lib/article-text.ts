@@ -9,14 +9,14 @@ export function extractArticleText(html: string): string {
         return [typeof record.articleBody === "string" ? record.articleBody : "", ...Object.values(record).filter(v => typeof v === "object").flatMap(collect)];
       };
       const body = collect(JSON.parse(match[1])).sort((a,b) => b.length-a.length)[0];
-      if (body?.length > 350) return clean(body).slice(0,9000);
+      if (body?.length > 350) return cleanArticleText(body).slice(0,9000);
     } catch { /* Try the visible article body next. */ }
   }
   const safe = html.replace(/<(script|style|nav|aside)\b[^>]*>[\s\S]*?<\/\1>/gi, " ");
   // Record nests related <article> cards inside its page. Its actual story
   // paragraphs must be selected before the generic first-article fallback.
   const recordBody = [...safe.matchAll(/<p\b[^>]*class=["'][^"']*\bnews-content__paragraph\b[^"']*["'][^>]*>([\s\S]*?)<\/p>/gi)]
-    .map(([,p])=>clean(p)).filter(p=>p.length>45).join(" ");
+    .map(([,p])=>cleanArticleText(p)).filter(p=>p.length>45).join(" ");
   if (recordBody) return recordBody.slice(0,9000);
   let body = safe.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1];
   if (!body) {
@@ -33,9 +33,9 @@ export function extractArticleText(html: string): string {
   }
   body ??= safe.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1];
   if (!body) return "";
-  return [...body.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map(([,p])=>clean(p)).filter(p=>p.length>45).join(" ").slice(0,9000);
+  return [...body.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map(([,p])=>cleanArticleText(p)).filter(p=>p.length>45).join(" ").slice(0,9000);
 }
-function clean(value: string) {
+export function cleanArticleText(value: string) {
   const entities: Record<string,string> = {amp:"&",quot:'"',apos:"'",nbsp:" ",lt:"<",gt:">",egrave:"è",eacute:"é",agrave:"à",igrave:"ì",ograve:"ò",ugrave:"ù",ouml:"ö",auml:"ä",uuml:"ü",rsquo:"’",ldquo:"“",rdquo:"”"};
   return value.replace(/<[^>]*>/g," ").replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi,(full,key:string)=>{
     if(key.startsWith("#")){const n=key[1].toLowerCase()==="x"?parseInt(key.slice(2),16):parseInt(key.slice(1),10);return n>0&&n<=0x10ffff?String.fromCodePoint(n):" ";}

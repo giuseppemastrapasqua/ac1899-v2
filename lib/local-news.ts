@@ -489,10 +489,9 @@ export async function getLocalNews(options: { ingest?: boolean; scanScope?: News
   }
   const { data: queued, error: queueError } = await queue.select("candidate").order("attempted_at", { ascending: true, nullsFirst: true }).limit(60);
   if (queueError) throw new Error(`Lettura coda fallita: ${queueError.code}`);
-  // Editorial policy: candidates remain in the private queue until the user approves a full article.
-  // This endpoint never publishes automatically. Approval is performed by the editor on the reviewed text.
+  // This stage collects candidates. The ingestion route handles publication and email separately.
   report.held = (queued ?? []).length;
-  console.info("[ac1899-news] In attesa di approvazione", report);
+  console.info("[ac1899-news] Acquisizione completata", report);
   options.onReport?.(report);
   return merge([...reviewed, ...stored]);
 }

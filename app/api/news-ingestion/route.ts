@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { getLocalNews, type IngestionReport } from "../../../lib/local-news";
 
 import { deliverEditorialDrafts } from "../../../lib/news-editorial-delivery";
+import { publishVerifiedNews } from "../../../lib/news-publication";
 
 export const maxDuration = 60;
 
@@ -27,10 +28,23 @@ export async function POST(request: Request) {
     }
     const recoverIds: string[] = Array.isArray(body.recoverIds) ? body.recoverIds.filter((id: unknown): id is string => typeof id === "string" && id.length < 150).slice(0, 4) : [];
     const scanScope = body.scanScope === "Estero" || body.scanScope === "Italia" ? body.scanScope : newsScanScopeAt(Date.now());
+    // Publish candidates already in the queue while this cycle discovers the next ones.
+    const publicationTask = publishVerifiedNews(Date.now()).catch(error => {
+      console.error("[ac1899-publication]", error instanceof Error ? error.message : "unknown");
+      return { publishedIds: [] as string[], checked: 0, verified: 0, held: 0, failed: 1 };
+    });
     let report: IngestionReport | undefined;
     const stories = await getLocalNews({ ingest: true, scanScope, onReport: value => { report = value; } });
-    const delivery = await deliverEditorialDrafts(report ? Date.parse(report.checkedAt) : Date.now(), recoverIds, scanScope);
-    return Response.json({ ok: !!report?.rewriteConfigured && report.failed === 0 && delivery.failed === 0 && delivery.mailConfigured, archiveEntries: stories.length, report, delivery }, { status: delivery.failed || !delivery.mailConfigured ? 503 : 200 });
+    const [delivery, publication] = await Promise.all([
+      deliverEditorialDrafts(report ? Date.parse(report.checkedAt) : Date.now(), recoverIds, scanScope),
+      publicationTask,
+    ]);
+    if (report) {
+      report.persisted = publication.publishedIds.length;
+      report.publishedIds = publication.publishedIds;
+    }
+    const ok = !!report?.rewriteConfigured && report.failed === 0 && delivery.failed === 0 && delivery.mailConfigured && publication.failed === 0;
+    return Response.json({ ok, archiveEntries: stories.length + publication.publishedIds.length, report, delivery, publication }, { status: ok ? 200 : 503 });
   } catch (error) {
     console.error("[ac1899-news] Controllo fallito", error instanceof Error ? error.message : "unknown");
     return Response.json({ ok: false, error: "Controllo non completato. Consultare i log di acquisizione." }, { status: 503 });

@@ -36,6 +36,8 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
   }
   const related = (archive.data ?? []).map(row => ({ id: row.id, title: row.story.title, date: row.story.date, summary: (row.story.body ?? []).join(" ").slice(0, 800) }));
   const known = new Set(related.map(row => row.id));
+  const published = new Map<string, LocalNews>((archive.data ?? []).flatMap(row =>
+    row.story.automaticallyPublished ? [[row.id, row.story as LocalNews]] : []));
   for (const row of queue.data ?? []) {
     const c = row.candidate as Candidate;
     if (c.editorial?.status === "ready") related.push({ id: row.id, title: c.editorial.title!, date: c.story.date, summary: c.editorial.body!.join(" ").slice(0,800) });
@@ -63,6 +65,8 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
     const c = row.candidate as Candidate;
     if (isEditoriallyExcluded(c.editorialReview)) return false;
     if (!recovering(row) && c.deliveryFailure && (c.deliveryFailure.attempts >= 3 || checkedAt - Date.parse(c.deliveryFailure.at) < 5 * 60 * 1000)) return false;
+    const live = published.get(row.id);
+    if (live && !c.editorial?.sentAt && isCurrentNewsWindow(live.date, checkedAt) && checkedAt - Date.parse(live.date) <= 60 * 60 * 1000) return true;
     const legacyUnexplainedHold = c.editorial?.status === "held" && c.editorial.reason === "Materiale non sufficiente o non pertinente" && c.briefRetryVersion !== 5;
     const eligible = (recovering(row) || ((isForeignNewsSource(c.story.source) ? "Estero" : "Italia") === scanScope && isCurrentNewsWindow(c.story.date, checkedAt) && checkedAt - Date.parse(c.story.date) <= 60 * 60 * 1000)) && !(c.story.source === "Pianeta Milan" && pianetaSent >= 2) && !known.has(row.id) && (!c.editorial || legacyUnexplainedHold || (recovering(row) && c.editorial.status === "held") || canRetrySource(c, row.attempted_at) || (c.editorial.status === "ready" && !c.editorial.sentAt));
     if (!eligible) return false;
@@ -87,9 +91,16 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
   const deadline = Date.now() + 40000;
   for (const row of distinctSourceBatch(pending, 4)) {
     const c = row.candidate as Candidate;
-    if (Date.now() > deadline - (c.editorial?.status === "ready" ? 9000 : 32000)) break;
+    const live = published.get(row.id);
+    if (Date.now() > deadline - (live || c.editorial?.status === "ready" ? 9000 : 32000)) break;
     if (c.story.source === "Pianeta Milan" && pianetaSent >= 2) continue;
     try {
+      if (live) {
+        c.editorial = {
+          status: "ready", title: live.title, body: live.body,
+          version: createHash("sha256").update(JSON.stringify({ title: live.title, body: live.body })).digest("hex"),
+        };
+      }
       if (c.editorial?.status === "held" && c.editorial.reason === "Materiale non sufficiente o non pertinente" && c.briefRetryVersion !== 5) {
         c.briefRetryVersion = 5;
         delete c.editorial;
@@ -125,7 +136,7 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
       }
       const titleKey = (title: string) => title.normalize("NFKD").toLocaleLowerCase("it").replace(/[^\p{L}\p{N}]/gu, "");
       const sameTitle = related.find(item => item.id !== row.id && titleKey(item.title) === titleKey(e.title!));
-      if (sameTitle) {
+      if (!live && sameTitle) {
         c.editorial = { status: "duplicate", reason: sameTitle.id };
         const saved = await client.from("ac1899_news_queue").update({ candidate: c }).eq("id", row.id);
         if (saved.error) throw saved.error;
@@ -134,16 +145,27 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
       if (!process.env.RESEND_API_KEY || !recipient) { result.failed++; continue; }
       const paragraphs = e.body!;
       const chatUrl = editorialChatUrl();
-      const approval = "Apri la chat e scrivi: OK pubblica " + row.id + ". Il link non pubblica automaticamente e non basta rispondere a questa email.";
-      const approvalHtml = chatUrl ? '<p><a href="' + escape(chatUrl) + '" style="display:inline-block;background:#c40020;color:#ffffff;padding:14px 20px;border-radius:8px;font-weight:bold;text-decoration:none">Apri ChatGPT e dai l’OK</a></p><p>' + escape(approval) + '</p>' : "<p>Bozza privata: torna in chat e dai l’OK per pubblicarla.</p>";
+      const articleUrl = live && "https://ac1899.it/news/lettura/" + encodeURIComponent(row.id);
+      const status = live ? "Notizia pubblicata su AC1899.it." : "Bozza in verifica redazionale.";
+      const linksHtml = (articleUrl ? '<p><a href="' + articleUrl + '">Leggi su AC1899.it</a></p>' : "") +
+        (chatUrl ? '<p><a href="' + escape(chatUrl) + '">Apri la chat di redazione</a></p>' : "");
       const delayed = checkedAt - Date.parse(c.story.date) > newsWindowMs;
       const dateLabel = (value: string) => new Intl.DateTimeFormat("it-IT", {timeZone:"Europe/Rome",dateStyle:"short",timeStyle:"short"}).format(new Date(value));
-      const timing = "Pubblicazione fonte: " + dateLabel(c.story.date) + " (Roma). " + (c.discoveredAt ? "Prima rilevazione: " + dateLabel(c.discoveredAt) + ". " : "") + "Recupero bozza: " + dateLabel(new Date(checkedAt).toISOString()) + "." + (delayed ? " Notizia della giornata recuperata in ritardo; non è un’ultimissima." : "");
-      const text = [e.title!, ...paragraphs, "Fonte: " + c.story.source, c.story.coverSource!, timing, "Bozza privata. Rispondi con il tuo OK in chat per pubblicare questo testo.", "ID: " + row.id, ...(chatUrl ? ["Apri ChatGPT e dai l’OK: " + chatUrl, approval] : [])].join("\n\n");
+      const timing = "Pubblicazione fonte: " + dateLabel(c.story.date) + " (Roma). " + (c.discoveredAt ? "Prima rilevazione: " + dateLabel(c.discoveredAt) + ". " : "") +
+        (live ? "Pubblicazione su AC1899.it: " + dateLabel(live.date) + "." : "Recupero bozza: " + dateLabel(new Date(checkedAt).toISOString()) + ".");
+      const source = "Fonte: " + c.story.source + (live?.sourceCountry ? " (" + live.sourceCountry + ")" : "");
+      const original = live?.coverSource ?? c.story.coverSource!;
+      const subject = (live ? "[PUBBLICATA] " : (recovering(row) || delayed ? "[BOZZA RECUPERATA] " : "[BOZZA IN VERIFICA] ")) + e.title;
+      const text = [e.title!, ...paragraphs, source, original, timing, status, "ID: " + row.id,
+        ...(articleUrl ? [articleUrl] : []), ...(chatUrl ? ["Apri la chat di redazione: " + chatUrl] : [])].join("\n\n");
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST", signal: AbortSignal.timeout(8000),
         headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json", "Idempotency-Key": "ac1899-draft-" + row.id + "-" + e.version },
-        body: JSON.stringify({ from: "AC1899 Redazione <noreply@ac1899.it>", to: [recipient], subject: (recovering(row) || delayed ? "[BOZZA RECUPERATA DA APPROVARE] " : "[BOZZA DA APPROVARE] ") + e.title, text, html: "<h1>" + escape(e.title!) + "</h1>" + paragraphs.map(p=>"<p>"+escape(p)+"</p>").join("") + "<p>Fonte: " + escape(c.story.source) + " — <a href=\"" + escape(c.story.coverSource!) + "\">Articolo originale</a></p>" + "<p>" + escape(timing) + "</p>" + approvalHtml + "<p>ID: " + escape(row.id) + "</p>" }),
+        body: JSON.stringify({ from: "AC1899 Redazione <noreply@ac1899.it>", to: [recipient], subject, text,
+          html: "<h1>" + escape(e.title!) + "</h1>" + paragraphs.map(p => "<p>" + escape(p) + "</p>").join("") +
+            '<p>' + escape(source) + ' — <a href="' + escape(original) + '">Articolo originale</a></p><p>' +
+            escape(timing) + '</p><p>' + escape(status) + '</p>' + linksHtml + "<p>ID: " + escape(row.id) + "</p>" }),
+
       });
       if (!response.ok) throw new Error("Invio bozze HTTP " + response.status);
       const receipt = typeof response.json === "function" ? await response.json() as {id?:string} : {};
