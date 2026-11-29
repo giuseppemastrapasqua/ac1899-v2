@@ -10,6 +10,18 @@ import { publisherUrl, readPublisherPage, resolvePublisherArticle } from "./publ
 const maxAge = 60 * 60 * 1000;
 const countries = new Intl.DisplayNames(["it"], { type: "region" });
 
+const curatedEditionStart = Date.parse("2026-11-29T00:00:00+01:00");
+const curatedEditionEnd = Date.parse("2026-11-30T00:00:00+01:00");
+
+export function waitsForEditorialSelection(story: Pick<LocalNews, "source" | "title">, now: number) {
+  if (now < curatedEditionStart || now >= curatedEditionEnd) return false;
+  const official = ["AC Milan", "FIGC", "UEFA", "Lega Serie A"].includes(story.source);
+  const timely = /\b(?:convocat[ei]|rifinitura|report[ -]medico|formazioni ufficiali|match report|match winner|comunicato ufficiale|risultato finale|tabellino)\b/i.test(story.title) ||
+    /\b\d{1,2}\s*[-–]\s*\d{1,2}\b/.test(story.title);
+  const archive = /time machine|highlights|precedenti|amarcord|accadde|pronostic/i.test(story.title);
+  return !official || !timely || archive;
+}
+
 function titleKey(title: string) {
   return cleanArticleText(title).normalize("NFKD").replace(/\p{M}/gu, "")
     .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -152,7 +164,7 @@ export async function publishVerifiedNews(checkedAt: number, deadline = Date.now
     const candidate = row.candidate as QueueCandidate;
     const { story } = candidate;
     const parsed = story.coverSource && URL.parse(story.coverSource);
-    if (known.has(row.id) || !isCurrentNewsWindow(story.date, checkedAt) ||
+    if (known.has(row.id) || waitsForEditorialSelection(story, checkedAt) || !isCurrentNewsWindow(story.date, checkedAt) ||
         isEditoriallyExcluded(candidate.editorialReview) || urls.has(story.coverSource) ||
         ["duplicate", "irrelevant", "stale"].includes(row.publication_outcome)) return [];
     const publisher = sources.find(({ host, source }) => source === story.source &&
@@ -270,7 +282,11 @@ export async function publishVerifiedNews(checkedAt: number, deadline = Date.now
     console.error("[ac1899-publication] Scrittura archivio", outcome.error.code);
   } else {
     result.publishedIds = outcome.data.map(row => row.id);
-    for (const { id } of batch) result.outcomes.push({ id, status: result.publishedIds.includes(id) ? "published" : "duplicate" });
+    const inCuratedEdition = Date.parse(date) >= curatedEditionStart && Date.parse(date) < curatedEditionEnd;
+    for (const { id } of batch) {
+      const status = result.publishedIds.includes(id) ? "published" : inCuratedEdition ? "not_inserted" : "duplicate";
+      result.outcomes.push({ id, status });
+    }
   }
   return saveOutcomes();
 }

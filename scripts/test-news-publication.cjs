@@ -52,6 +52,20 @@ test("publication waits for the regular scan to queue its new articles", async (
   assert.deepEqual((await response.json()).report.publishedIds, ["fixture"]);
 });
 
+test("29 November prioritizes official updates and resumes normal selection at midnight", () => {
+  const { waitsForEditorialSelection } = load("lib/news-publication.ts", {
+    "./local-news": {},
+    "./editorial-brief": {},
+  });
+  const during = Date.parse("2026-11-29T12:00:00+01:00");
+  const midnight = Date.parse("2026-11-30T00:00:00+01:00");
+  const rumour = { source: "Pianeta Milan", title: "Mercato: nuovi scenari" };
+  assert.equal(waitsForEditorialSelection(rumour, during), true);
+  assert.equal(waitsForEditorialSelection({ source: "AC Milan", title: "Convocati per Cagliari–Milan" }, during), false);
+  assert.equal(waitsForEditorialSelection({ source: "AC Milan", title: "Cagliari–Milan 0-1: Time Machine" }, during), true);
+  assert.equal(waitsForEditorialSelection(rumour, midnight), false);
+});
+
 test("revises a rejected brief, records final outcomes and avoids duplicate writes", async () => {
   const now = Date.parse("2026-11-28T08:45:00+01:00");
   const title = "Liberali racconta la scelta del Como";
