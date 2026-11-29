@@ -26,7 +26,7 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
   const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
   const [queue, archive] = await Promise.all([
     client.from("ac1899_news_queue").select("id,candidate,attempted_at").gte("candidate->story->>date", new Date(checkedAt - 26 * 60 * 60 * 1000).toISOString()).order("candidate->story->>date", { ascending: false }).limit(1000),
-    client.from("ac1899_news_archive").select("id,story").order("published_at", { ascending: false }).limit(150),
+    client.from("ac1899_news_archive").select("id,story").order("published_at", { ascending: false }).limit(1000),
   ]);
   if (queue.error || archive.error) throw new Error("Lettura redazione non disponibile");
   const approvedHosts = approvedSourceSearches();
