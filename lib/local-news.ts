@@ -300,6 +300,7 @@ const foreignNewsSources = new Set<string>([
 export function isForeignNewsSource(source:string) { return foreignNewsSources.has(source); }
 
 const allowedArchiveSources = new Set<string>([
+  "Cagliari Calcio",
   "Milan TV",
   "TransferFeed.com",
   "SassuoloNews",
