@@ -25,7 +25,7 @@ type Candidate = { story: LocalNews; context: string; discoveredAt?: string; edi
 export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds: string[] = [], scanScope: NewsScanScope = newsScanScopeAt(checkedAt)) {
   const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
   const [queue, archive] = await Promise.all([
-    client.from("ac1899_news_queue").select("id,candidate,attempted_at").gte("candidate->story->>date", new Date(checkedAt - 26 * 60 * 60 * 1000).toISOString()).order("candidate->story->>date", { ascending: false }).limit(1000),
+    client.from("ac1899_news_queue").select("id,candidate,attempted_at,publication_outcome").gte("candidate->story->>date", new Date(checkedAt - 26 * 60 * 60 * 1000).toISOString()).order("candidate->story->>date", { ascending: false }).limit(1000),
     client.from("ac1899_news_archive").select("id,story").order("published_at", { ascending: false }).limit(1000),
   ]);
   if (queue.error || archive.error) throw new Error("Lettura redazione non disponibile");
@@ -63,10 +63,14 @@ export async function deliverEditorialDrafts(checkedAt = Date.now(), recoverIds:
   const deferredBySource: Record<string, number> = {};
   const pending = (queue.data ?? []).filter(row => {
     const c = row.candidate as Candidate;
-    if (isEditoriallyExcluded(c.editorialReview)) return false;
+    if (isEditoriallyExcluded(c.editorialReview) || row.publication_outcome === "irrelevant") return false;
+    if (!recovering(row) && (isForeignNewsSource(c.story.source) ? "Estero" : "Italia") !== scanScope) return false;
     if (!recovering(row) && c.deliveryFailure && (c.deliveryFailure.attempts >= 3 || checkedAt - Date.parse(c.deliveryFailure.at) < 5 * 60 * 1000)) return false;
     const live = published.get(row.id);
-    const publishedEligible = live && !c.editorial?.sentAt && isCurrentNewsWindow(live.date, checkedAt) && checkedAt - Date.parse(live.date) <= 60 * 60 * 1000;
+    // Publication time must not make an older original eligible for a fresh email.
+    const sourceDate = (live as (LocalNews & { sourcePublishedAt?: string }) | undefined)?.sourcePublishedAt ?? c.story.date;
+    const publishedEligible = live && !c.editorial?.sentAt && (recovering(row) ||
+      (isCurrentNewsWindow(sourceDate, checkedAt) && checkedAt - Date.parse(sourceDate) <= 60 * 60 * 1000));
     const legacyUnexplainedHold = c.editorial?.status === "held" && c.editorial.reason === "Materiale non sufficiente o non pertinente" && c.briefRetryVersion !== 5;
     const draftEligible = (recovering(row) || ((isForeignNewsSource(c.story.source) ? "Estero" : "Italia") === scanScope && isCurrentNewsWindow(c.story.date, checkedAt) && checkedAt - Date.parse(c.story.date) <= 60 * 60 * 1000)) && !known.has(row.id) && (!c.editorial || legacyUnexplainedHold || (recovering(row) && c.editorial.status === "held") || canRetrySource(c, row.attempted_at) || (c.editorial.status === "ready" && !c.editorial.sentAt));
     if ((!draftEligible && !publishedEligible) || (c.story.source === "Pianeta Milan" && pianetaSent >= 2)) return false;
