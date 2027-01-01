@@ -25,3 +25,21 @@
 @media(max-width:1050px){.topGrid{grid-template-columns:1.2fr 1fr}.fixture{padding:18px}.duel{gap:7px}.teamInitial{width:67px;height:67px;font-size:29px}.bottomGrid{grid-template-columns:repeat(3,minmax(0,1fr))}.statCard{padding:15px}.cardHeader h3{font-size:23px}.detailGrid{grid-template-columns:1fr}}
 @media(max-width:720px){.statusLine{padding:12px 13px;gap:8px}.source{font-size:10px}.topGrid,.bottomGrid{grid-template-columns:1fr;gap:9px}.fixture{min-height:270px;padding:16px}.teamInitial{width:68px;height:68px;border-radius:15px}.team strong{font-size:25px}.duelTime strong{font-size:56px}.fixtureFooter .cta{font-size:11px;padding:10px}.cardHeader h3{font-size:26px}.rankCard,.statCard,.detailPanel{padding:17px}.statCard{min-height:155px}.quickLinks{grid-template-columns:1fr 1fr}.quickLinks a{padding:13px 10px;font-size:11px}.table th,.table td{padding:9px 5px}.detailPanel{scroll-margin-top:110px}.detailPanel .table{min-width:370px}.resultRow{grid-template-columns:46px minmax(0,1fr) 58px minmax(0,1fr) 24px;gap:5px;font-size:11px}.formStrip{max-width:500px}.goalSummary{max-width:500px;margin-inline:auto}}
 @media(prefers-reduced-motion:reduce){.center *{transition:none!important}}
+
+/* Real club crests, shared across every data presentation. */
+.crest{display:inline-grid;place-items:center;flex-shrink:0;vertical-align:middle;overflow:hidden;line-height:1}
+.crest img{display:block;width:100%;height:100%;object-fit:contain}
+.crestLarge{width:100px;height:100px;padding:5px;filter:drop-shadow(0 6px 12px #0009)}
+.crestMedium{width:33px;height:33px}
+.crestSmall{width:21px;height:21px}
+.crestFallback{display:grid;place-items:center;font:700 9px/1 "Rabdo Manrope",sans-serif;width:100%;height:100%;background:#272c33;color:#dfe1e4;border-radius:4px}
+.crestLarge .crestFallback{font:700 30px/1 "Rabdo Barlow",sans-serif}
+.tableClub{display:flex;align-items:center;gap:8px}
+.homeClub,.awayClub{display:flex;align-items:center;gap:6px;min-width:0}
+.homeClub{justify-content:flex-end}
+.awayClub{justify-content:flex-start}
+.clubSmall{display:flex;align-items:center;flex-direction:column;gap:4px}
+.formItem{gap:5px}
+.formItem .crestSmall{width:23px;height:23px;margin-top:3px}
+@media(max-width:1050px){.crestLarge{width:80px;height:80px}}
+@media(max-width:720px){.crestLarge{width:76px;height:76px}.resultRow .crestSmall{width:16px;height:16px}.tableClub{gap:5px}.tableClub .crestSmall{width:18px;height:18px}.resultRow{grid-template-columns:44px minmax(0,1fr) 54px minmax(0,1fr) 23px}.homeClub,.awayClub{gap:4px;overflow-wrap:anywhere}}

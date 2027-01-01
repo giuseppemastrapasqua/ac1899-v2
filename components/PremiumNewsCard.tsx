@@ -1,0 +1,29 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import styles from "../app/rabdo-home.module.css";
+
+export type PremiumStory = { title: string; date: string; href: string; category?: string; source?: string; image?: string };
+
+const formatDate = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", timeZone: "Europe/Rome" });
+const formatTime = new Intl.DateTimeFormat("it-IT", { hour:"2-digit", minute:"2-digit", timeZone:"Europe/Rome" });
+export default function PremiumNewsCard({ story, featured = false }: { story: PremiumStory; featured?: boolean }) {
+  const [failed, setFailed] = useState<string>();
+  const supplied = story.image && (/^https:\/\//i.test(story.image) || /^\/(?!\/)/.test(story.image)) && story.image !== failed ? story.image : undefined;
+  const fallback = /mercato|scouting/i.test(story.category ?? "") ? "/rabdo/tattica.webp" : "/rabdo/hero.webp";
+  const image = supplied || fallback;
+  const date = new Date(story.date);
+  return <article className={featured ? `${styles.premiumNewsCard} ${styles.newsFeatured}` : styles.premiumNewsCard}>
+    <Link href={story.href} className={styles.newsCardLink}>
+      <div className={styles.newsPhoto}>
+        <img src={image} alt="" loading="lazy" decoding="async" onError={() => setFailed(image)}/>
+        {!supplied && <span className={styles.newsIllustration}>Immagine illustrativa</span>}
+      </div>
+      <div className={styles.newsCopy}>
+        <div className={styles.newsMeta}><span>{story.category || "Notizie"}</span><time dateTime={story.date}>{formatDate.format(date)}{/T\d{2}:\d{2}/.test(story.date) ? " · " + formatTime.format(date) : ""}</time></div>
+        <h3>{story.title}</h3>
+        <span className={styles.newsRead}>Leggi la notizia <span aria-hidden="true">→</span></span>
+      </div>
+    </Link>
+  </article>;
+}

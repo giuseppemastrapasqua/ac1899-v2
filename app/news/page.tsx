@@ -1,5 +1,8 @@
 import { isTestArticle } from "../../lib/article-seo";
 import NewsAutoRefresh from "../../components/NewsAutoRefresh";
+import Link from "next/link";
+import styles from "../rabdo-home.module.css";
+export const dynamic = "force-dynamic";
 import { sectionMetadata } from "../../lib/site-seo";
 
 export const metadata = sectionMetadata("/news");
@@ -43,17 +46,16 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
     title, date, source: hideSource ? "" : source, category, href: localNewsHref(id),
     image: coverSource ? await getOfficialMilanCover(coverSource) : undefined,
   })));
-  const entries = [...translated, ...editorial].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+  const seen = new Set<string>();
+  const entries = [...translated, ...editorial].filter(s => s.title && !isTestArticle(s.title) && Number.isFinite(Date.parse(s.date)) && Date.parse(s.date) <= Date.now()).sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).filter(s => {const key=s.title.toLocaleLowerCase("it").replace(/[^\p{L}\p{N}]/gu,"");if(seen.has(key))return false;seen.add(key);return true;});
   return (
-    <main className="ac1899-home min-h-screen">
+    <main className={styles.home}>
       <NewsAutoRefresh />
-      <div className="home-section-inner">
-        <header>
-          <h1 className="text-4xl">Archivio notizie</h1>
-          <p className="mt-2 text-sm text-gray-600">Notizie ufficiali, rassegna stampa e articoli AC1899. I contributi in inglese sono rielaborati in italiano.</p>
-        </header>
+      <div className={styles.body}>
+        <header className={styles.matchPageHeader}><Link href="/">Home / Notizie</Link><h1>{filters.categoria === "Mercato" ? "Calciomercato" : "Notizie rossonere"}</h1><p>Notizie ufficiali, rassegna stampa e articoli AC1899.</p></header>
         <NewsArchive key={`${filters.q ?? ""}:${filters.categoria ?? ""}`} entries={entries} initialQuery={filters.q} initialCategory={filters.categoria} />
       </div>
     </main>
   );
 }
+

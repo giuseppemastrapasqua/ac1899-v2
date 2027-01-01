@@ -4,6 +4,9 @@ import { getSerieAFeed } from "../lib/serie-a-feed";
 import { supabase } from "../lib/supabase";
 import { isTestArticle } from "../lib/article-seo";
 import { getLocalNews, localNewsHref } from "../lib/local-news";
+import { getOfficialMilanCover } from "../lib/acmilan-news";
+import PremiumNewsCard, { type PremiumStory } from "../components/PremiumNewsCard";
+import NewsAutoRefresh from "../components/NewsAutoRefresh";
 import RabdoMatchCenter from "../components/RabdoMatchCenter";
 import styles from "./rabdo-home.module.css";
 
@@ -24,8 +27,7 @@ const VIDEO = {
 };
 const premiere = Date.parse("2027-01-01T20:00:00+01:00");
 
-type MarketStory = { id: string | number; title: string; created_at: string; href: string };
-const dateFormat = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", timeZone: "Europe/Rome" });
+type Story = PremiumStory & { coverSource?: string };
 const background = (file: string) => ({ backgroundImage: `linear-gradient(90deg, rgba(7,8,9,.93), rgba(7,8,9,.4) 57%, rgba(7,8,9,.03)), url('/rabdo/${file}.webp')` });
 
 function SectionTitle({ title, href, action }: { title: string; href?: string; action?: string }) {
@@ -38,32 +40,40 @@ function VideoCard({ image, category, title, description, href, episode }: { ima
   </a>;
 }
 
-async function getMarketStories(): Promise<MarketStory[]> {
+const isMarket = (s: Story) => /mercato/i.test(s.category ?? "") || /calciomercato|prestito|cessione|riscatto|rinnovo|trattativa|trasferimento|obiettivo di mercato|offerta per|interesse per/i.test(s.title);
+async function getHomeStories(): Promise<{market: PremiumStory[]; news: PremiumStory[]}> {
   const [manual, archive] = await Promise.all([
-    (async () => {
+    (async (): Promise<Story[]> => {
       try {
-        const { data, error } = await supabase.from("news").select("id,title,created_at")
-          .ilike("category", "%mercato%").order("created_at", { ascending: false }).limit(12).abortSignal(AbortSignal.timeout(4500));
+        const { data, error } = await supabase.from("news").select("id,title,category,image_url,created_at")
+          .order("created_at", { ascending: false }).limit(80).abortSignal(AbortSignal.timeout(4500));
         if (error || !data) return [];
-        return data.map(row => ({ id: row.id, title: row.title, created_at: row.created_at, href: `/news/${row.id}` }));
+        return data.map(row => ({ title:row.title, date:row.created_at, category:row.category, image:row.image_url || undefined, href:`/news/${row.id}` }));
       } catch { return []; }
     })(),
-    getLocalNews({ ingest: false }).then(stories => stories.filter(s => /mercato/i.test(s.category)).map(s => ({ id: s.id, title: s.title, created_at: s.date, href: localNewsHref(s.id) }))).catch(() => []),
+    getLocalNews({ ingest: false }).then(stories => stories.map(s => ({ title:s.title, date:s.date, category:s.category, source:s.hideSource?"":s.source, coverSource:s.coverSource, href:localNewsHref(s.id) }))).catch((): Story[] => []),
   ]);
   const seen = new Set<string>();
-  return [...manual, ...archive].sort((a,b) => Date.parse(b.created_at) - Date.parse(a.created_at)).filter(s => {
-    if (!s.title || !s.created_at || isTestArticle(s.title) || !Number.isFinite(Date.parse(s.created_at)) || Date.parse(s.created_at) > Date.now()) return false;
+  const all: Story[] = [...manual, ...archive].sort((a,b) => Date.parse(b.date) - Date.parse(a.date)).filter(s => {
+    if (!s.title || !s.date || isTestArticle(s.title) || !Number.isFinite(Date.parse(s.date)) || Date.parse(s.date) > Date.now()) return false;
     const key = s.title.toLocaleLowerCase("it").replace(/[^\p{L}\p{N}]/gu, "");
     if (seen.has(key)) return false;
     seen.add(key); return true;
-  }).slice(0, 4);
+  });
+  const selectedMarket = all.filter(isMarket).slice(0,4);
+  const marketUrls=new Set(selectedMarket.map(s=>s.href));
+  const selectedNews = all.filter(s => !marketUrls.has(s.href)).slice(0,5);
+  const withCover = async (s:Story): Promise<PremiumStory> => ({ ...s, image:s.image || (s.coverSource ? await getOfficialMilanCover(s.coverSource).catch(()=>undefined) : undefined) });
+  const [market,news] = await Promise.all([Promise.all(selectedMarket.map(withCover)),Promise.all(selectedNews.map(withCover))]);
+  return {market,news};
 }
 
 export default async function Home() {
-  const [market, feed] = await Promise.all([getMarketStories(), getSerieAFeed().catch(() => null)]);
+  const [{market,news}, feed] = await Promise.all([getHomeStories(), getSerieAFeed().catch(() => null)]);
   const now = Date.now();
   const monzaPublished = now >= premiere;
   return <main className={styles.home}>
+    <NewsAutoRefresh />
     <div className={styles.ticker} aria-label="In evidenza">
       <a href={VIDEO.mercato} target="_blank" rel="noopener noreferrer"><img src="/rabdo/mercato.webp" alt=""/><div><span>MERCATO · EP.1/27</span><strong>Le alternative a Ramos</strong></div></a>
       {monzaPublished ? <a href={VIDEO.monza} target="_blank" rel="noopener noreferrer"><img src="/rabdo/match.webp" alt=""/><div><span>MATCH LAB · EP.2/27</span><strong>Monza–Milan: la partita da leggere</strong></div></a> : <Link href="#match-center"><img src="/rabdo/match.webp" alt=""/><div><span>MATCH LAB · 1 GEN, 20:00</span><strong>Monza–Milan: la partita da leggere</strong></div></Link>}
@@ -86,10 +96,21 @@ export default async function Home() {
     </section>
 
     <div className={styles.body}>
+      <section id="calciomercato" className={styles.section}>
+        <SectionTitle title="Calciomercato" href="/news?categoria=Mercato" action="Tutto il mercato"/>
+        {market.length ? <div className={styles.marketNewsGrid}>{market.map(s=><PremiumNewsCard key={s.href} story={s}/>)}</div> : <div className={styles.emptyNews}><Link href="/news?categoria=Mercato">Apri le notizie di mercato →</Link></div>}
+        <div className={styles.marketCallout}><img src="/rabdo/mercato.webp" alt="" loading="lazy"/><div><span className={styles.kicker}>RABDO · SCOUTING &amp; MERCATO</span><strong>Quale attaccante serve al Milan?</strong><p>Le alternative a Ramos, tra dati, profili e caratteristiche.</p></div><a className={styles.primary} href={VIDEO.mercato} target="_blank" rel="noopener noreferrer">▶ Guarda l’analisi</a></div>
+      </section>
+
       <section id="match-center" className={styles.section}>
         <SectionTitle title="Match Center" href="/match-center" action="Apri Match Center"/>
         <div id="ai-room"><RabdoMatchCenter feed={feed} videoHref={VIDEO.monza} videoAvailable={monzaPublished}/></div>
         {!monzaPublished && <p className={styles.notice}>EP.2/27 · L’analisi video Monza–Milan è programmata per il 1° gennaio alle 20:00 (ora italiana).</p>}
+      </section>
+
+      <section id="notizie" className={styles.section}>
+        <SectionTitle title="Ultime notizie" href="/news" action="Tutte le notizie"/>
+        {news.length ? <div className={`${styles.newsFrontGrid} ${news.length===5?styles.newsFrontFeatured:""}`}>{news.map((s,i)=><PremiumNewsCard key={s.href} story={s} featured={news.length===5 && i===0}/>)}</div> : <div className={styles.emptyNews}><Link href="/news">Consulta l’archivio della redazione →</Link></div>}
       </section>
 
       <section id="rabdo-lab" className={styles.section} aria-label="RABDO Lab">
@@ -118,10 +139,6 @@ export default async function Home() {
         </div>
       </section>
 
-      <section id="notizie" className={styles.section}>
-        <SectionTitle title="Notizie di mercato" href="/news?categoria=Mercato" action="Tutte le notizie"/>
-        {market.length ? <div className={styles.newsGrid}>{market.map(s => <Link className={styles.newsItem} href={s.href} key={s.href}><time dateTime={s.created_at}>{dateFormat.format(new Date(s.created_at))}</time><h3>{s.title}</h3><span aria-hidden="true">→</span></Link>)}</div> : <div className={styles.emptyNews}><p>Consulta le notizie e gli aggiornamenti di mercato nell’archivio della redazione.</p><Link href="/news?categoria=Mercato">Apri l’archivio mercato →</Link></div>}
-      </section>
       <section className={styles.join}><div><span className={styles.kicker}>RABDO SU YOUTUBE</span><h2>Il calcio si capisce insieme.</h2><p>Guarda le analisi complete e condividi la tua lettura nei commenti.</p></div><a className={styles.primary} href={YT} target="_blank" rel="noopener noreferrer">Vai al canale RABDO →</a></section>
       <div className={styles.fineprint}><span>AC1899.IT è un progetto editoriale indipendente. Le immagini illustrative non sono riprese di partite.</span><Link href="/archivio-home">Archivio del sito</Link><Link href="/community">Community</Link></div>
     </div>
