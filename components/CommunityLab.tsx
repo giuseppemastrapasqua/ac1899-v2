@@ -50,20 +50,71 @@ function Poll() {
     {vote===null?<button className={styles.primary} type="button" disabled={selection===null} onClick={()=>selection!==null&&save(selection)}>Vota nell’anteprima</button>:<><Notice>Scelta registrata solo in questa sessione: <strong>{OPTIONS[vote]}</strong>. Le percentuali appariranno con i voti reali.</Notice><button className={styles.secondary} onClick={()=>{clear();setSelection(null)}}>Prova un’altra risposta</button></>}
   </article>;
 }
+type Score = {home:number;away:number};
+type Entry = {name:string;score:Score};
+type PredictionState = {entries:Entry[];result:Score|null};
+const emptyPredictions:PredictionState = {entries:[],result:null};
+const nicknameKey=(name:string)=>name.trim().toLocaleLowerCase("it-IT");
+function predictionPoints(prediction:Score,result:Score|null) {
+  if(!result)return {points:0,exact:0,correct:0};
+  const exact=Number(prediction.home===result.home&&prediction.away===result.away);
+  const correct=Number(Math.sign(prediction.home-prediction.away)===Math.sign(result.home-result.away));
+  return {points:exact?3:correct?1:0,exact,correct};
+}
 function Prediction({fixture}: {fixture:Fixture}) {
-  const [saved,save,clear]=usePreviewValue<{home:string;away:string}|null>("prediction-"+fixture.home+"-"+fixture.away,null);
-  const [home,setHome]=useState(""),[away,setAway]=useState("");
+  const key="ranking-v1-"+fixture.date+"-"+fixture.home+"-"+fixture.away;
+  const [competition,save,clear]=usePreviewValue<PredictionState>(key,emptyPredictions);
+  const [nick,setNick]=useState(""),[home,setHome]=useState(""),[away,setAway]=useState("");
+  const [resultHome,setResultHome]=useState(""),[resultAway,setResultAway]=useState("");
+  const [editor,setEditor]=useState(false),[message,setMessage]=useState("");
   const date=fixture.date&&Number.isFinite(Date.parse(fixture.date))?new Intl.DateTimeFormat("it-IT",{day:"numeric",month:"long",timeZone:"Europe/Rome"}).format(new Date(fixture.date)):null;
+  const current=competition.entries.find(e=>nicknameKey(e.name)===nicknameKey(nick));
+  const rows=competition.entries.map(e=>({...e,...predictionPoints(e.score,competition.result)})).sort((a,b)=>b.points-a.points||b.exact-a.exact||a.name.localeCompare(b.name,"it"));
+  let previousRank=0;
+  const standings=rows.map((entry,i)=>{const prev=rows[i-1];const rank=prev&&prev.points===entry.points&&prev.exact===entry.exact?previousRank:i+1;previousRank=rank;return {...entry,rank};});
+  const valid=(n:string)=>/^[0-9]$/.test(n);
+  function confirmPrediction(){
+    const name=nick.trim();
+    if(competition.result||name.length<2||name.length>24||!valid(home)||!valid(away))return;
+    if(current){setMessage("Questo nickname ha già un pronostico: selezionalo in classifica per modificarlo.");return}
+    save({...competition,entries:[...competition.entries,{name,score:{home:Number(home),away:Number(away)}}]});
+    setMessage("Pronostico di prova registrato per "+name+".");
+    setNick("");setHome("");setAway("");
+  }
+  function editPrediction(entry:Entry) {
+    if(competition.result)return;
+    setNick(entry.name);setHome(String(entry.score.home));setAway(String(entry.score.away));setMessage("");
+    setEditor(true);
+  }
+  function updatePrediction() {
+    if(competition.result||!current||!valid(home)||!valid(away))return;
+    save({...competition,entries:competition.entries.map(e=>nicknameKey(e.name)===nicknameKey(nick)?{...e,score:{home:Number(home),away:Number(away)}}:e)});
+    setMessage("Pronostico di prova aggiornato per "+current.name+".");setNick("");setHome("");setAway("");setEditor(false);
+  }
+  function settleResult(){
+    if(!competition.entries.length||!valid(resultHome)||!valid(resultAway)||competition.result)return;
+    save({...competition,result:{home:Number(resultHome),away:Number(resultAway)}});
+    setMessage("Risultato simulato: classifica calcolata automaticamente. Non è il risultato ufficiale.");
+    setEditor(false);setNick("");setHome("");setAway("");
+  }
+  const options=Array.from({length:10},(_,i)=><option key={i} value={i}>{i}</option>);
   return <article className={styles.card} id="pronostici">
     <CardHeading kind="prediction" title="Il tuo pronostico" sub="Una sfida gratuita, senza denaro"/>
     <div className={styles.fixtureTag}>{date?date+" · ":""}PARTITA DI PROVA</div>
     <div className={styles.fixture}>
-      <div><ClubCrest team={fixture.home} size="large"/><strong>{clubName(fixture.home)}</strong><select aria-label={"Gol "+clubName(fixture.home)} value={saved?.home??home} disabled={!!saved} onChange={e=>setHome(e.target.value)}><option value="">–</option>{Array.from({length:10},(_,i)=><option key={i} value={i}>{i}</option>)}</select></div>
+      <div><ClubCrest team={fixture.home} size="large"/><strong>{clubName(fixture.home)}</strong><select aria-label={"Gol "+clubName(fixture.home)} value={home} disabled={!!competition.result} onChange={e=>setHome(e.target.value)}><option value="">–</option>{options}</select></div>
       <span className={styles.versus}>:</span>
-      <div><ClubCrest team={fixture.away} size="large"/><strong>{clubName(fixture.away)}</strong><select aria-label={"Gol "+clubName(fixture.away)} value={saved?.away??away} disabled={!!saved} onChange={e=>setAway(e.target.value)}><option value="">–</option>{Array.from({length:10},(_,i)=><option key={i} value={i}>{i}</option>)}</select></div>
+      <div><ClubCrest team={fixture.away} size="large"/><strong>{clubName(fixture.away)}</strong><select aria-label={"Gol "+clubName(fixture.away)} value={away} disabled={!!competition.result} onChange={e=>setAway(e.target.value)}><option value="">–</option>{options}</select></div>
     </div>
-    {saved?<><Notice>Pronostico di prova: <strong>{clubName(fixture.home)} {saved.home}–{saved.away} {clubName(fixture.away)}</strong>. Nessun punto assegnato.</Notice><button className={styles.secondary} onClick={()=>{clear();setHome("");setAway("")}}>Modifica il pronostico</button></>:<button className={styles.primary} disabled={home===""||away===""} onClick={()=>save({home,away})}>Salva il pronostico di prova</button>}
+    {!competition.result?<><label className={styles.nickLabel}>Nickname di prova<input type="text" maxLength={24} value={nick} disabled={editor} placeholder="Scegli il tuo nickname" onChange={e=>{setNick(e.target.value);setMessage("")}}/></label><button className={styles.primary} disabled={nick.trim().length<2||!valid(home)||!valid(away)} onClick={editor?updatePrediction:confirmPrediction}>{editor?"Aggiorna il pronostico":"Partecipa alla classifica di prova"}</button>{editor&&<button className={styles.secondary} onClick={()=>{setEditor(false);setNick("");setHome("");setAway("")}}>Annulla modifica</button>}</>:<Notice>Pronostici chiusi · risultato simulato <strong>{competition.result.home}–{competition.result.away}</strong>.</Notice>}
+    {message&&<Notice>{message}</Notice>}
     <div className={styles.rules}><span><b>3 pt</b> risultato esatto</span><span><b>1 pt</b> esito corretto</span><span><b>0 pt</b> esito errato</span></div>
+    <section className={styles.ranking} id="classifica">
+      <div className={styles.rankingHead}><div><span className={styles.smallLabel}>STAGIONE 2026/27 · ANTEPRIMA</span><h4>Classifica della Curva</h4></div><span className={styles.rankingCount}>{competition.entries.length} {competition.entries.length===1?"partecipante":"partecipanti"}</span></div>
+      {standings.length?<div className={styles.rankingTableWrap}><table className={styles.rankingTable}><thead><tr><th scope="col">Pos.</th><th scope="col">Tifoso</th><th scope="col" title="Pronostici inviati">Gioc.</th><th scope="col" title="Risultati esatti">Esatti</th><th scope="col">Pt</th></tr></thead><tbody>{standings.map(e=><tr key={nicknameKey(e.name)}><td className={styles.rankPosition}>{competition.result?e.rank:"–"}</td><td>{competition.result?<span>{e.name}</span>:<button className={styles.rankName} onClick={()=>editPrediction(e)} title="Modifica il pronostico dimostrativo">{e.name}</button>}</td><td>1</td><td>{competition.result?e.exact:"–"}</td><td className={styles.rankPoints}>{competition.result?e.points:"–"}</td></tr>)}</tbody></table></div>:<div className={styles.rankingEmpty}><strong>Sarà il tuo nome in cima?</strong><p>Inserisci un nickname e il tuo pronostico per provare la classifica.</p></div>}
+      <p className={styles.rankingFoot}>{competition.result?"A parità di punti prevale il numero di risultati esatti; a ulteriore parità, stesso piazzamento.":"La classifica si aggiorna dopo il risultato finale. I pronostici non sono ancora valutati."}</p>
+      <details className={styles.rankingTest}><summary>Prova l’aggiornamento della classifica</summary><p>Puoi aggiungere più nickname di prova e simulare un risultato finale. I dati non saranno condivisi con altri utenti.</p>{!competition.result&&<><div className={styles.finalInputs}><label>Gol {clubName(fixture.home)}<select aria-label="Gol finali di prova casa" value={resultHome} onChange={e=>setResultHome(e.target.value)}><option value="">–</option>{options}</select></label><label>Gol {clubName(fixture.away)}<select aria-label="Gol finali di prova ospiti" value={resultAway} onChange={e=>setResultAway(e.target.value)}><option value="">–</option>{options}</select></label></div><button className={styles.secondary} disabled={!competition.entries.length||!valid(resultHome)||!valid(resultAway)} onClick={settleResult}>Calcola i punti di prova</button></>}<button className={styles.resetRanking} onClick={()=>{clear();setNick("");setHome("");setAway("");setResultHome("");setResultAway("");setEditor(false);setMessage("")}}>Azzera solo la simulazione</button></details>
+    </section>
   </article>;
 }
 const PLAYERS = ["Gonzalo Ramos","Christian Pulisic","Yunus Musah"];
@@ -95,9 +146,9 @@ function Quiz() {
 function Questions() {
   const [saved,save,clear]=usePreviewValue<string|null>("question",null);
   const [draft,setDraft]=useState("");
-  return <article className={styles.card} id="domande"><CardHeading kind="questions" title="Chiedilo a RABDO" sub="Proponi il prossimo approfondimento"/>
-    {saved?<><Notice>Proposta salvata solo nella sessione di prova. Non è stata inviata alla redazione.</Notice><blockquote className={styles.questionQuote}>{saved}</blockquote><button className={styles.secondary} onClick={()=>{setDraft(saved);clear()}}>Modifica la proposta</button></>:<form className={styles.questionForm} onSubmit={(e:FormEvent)=>{e.preventDefault();if(draft.trim().length>=10)save(draft.trim())}}><label htmlFor="community-question">Quale tema vorresti vedere nel prossimo video?</label><textarea id="community-question" rows={4} maxLength={300} value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Es. Come può il Milan creare più occasioni contro un blocco basso?"/><span className={styles.charCount}>{draft.length}/300</span><button className={styles.primary} disabled={draft.trim().length<10} type="submit">Prova a proporre un tema</button></form>}
-    <p className={styles.copy}>Nella versione definitiva le proposte saranno moderate prima di apparire e di essere votate.</p>
+  return <article className={styles.card} id="domande"><CardHeading kind="questions" title="Chiedilo a RABDO" sub="Le vostre domande diventano video"/>
+    {saved?<><Notice>Proposta salvata solo nella sessione di prova. Non è stata inviata alla redazione.</Notice><blockquote className={styles.questionQuote}>{saved}</blockquote><button className={styles.secondary} onClick={()=>{setDraft(saved);clear()}}>Modifica la proposta</button></>:<form className={styles.questionForm} onSubmit={(e:FormEvent)=>{e.preventDefault();if(draft.trim().length>=10)save(draft.trim())}}><label htmlFor="community-question">Che domanda faresti a RABDO?</label><textarea id="community-question" rows={4} maxLength={300} value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Es. Come può il Milan creare più occasioni contro un blocco basso?"/><span className={styles.charCount}>{draft.length}/300</span><button className={styles.primary} disabled={draft.trim().length<10} type="submit">Invia una domanda di prova</button></form>}
+    <p className={styles.copy}>Quando arriveranno domande interessanti, selezioneremo quelle che meritano un approfondimento e risponderemo in video sul canale RABDO. Le proposte saranno moderate prima di essere pubblicate.</p>
   </article>;
 }
 const FORMATIONS:Record<string,string[][]> = {
@@ -146,13 +197,13 @@ const features=[
   {kind:"ratings",id:"pagelle",title:"Dai i tuoi voti",text:"Le pagelle dei tifosi dopo ogni gara."},
   {kind:"quiz",id:"quiz",title:"Mettiti alla prova",text:"Tattica, storia e cultura calcistica."},
   {kind:"lineup",id:"formazione",title:"Fai il mister",text:"Crea la tua formazione e condividila."},
-  {kind:"questions",id:"domande",title:"Chiedilo a RABDO",text:"Proponi il tema del prossimo video."},
+  {kind:"questions",id:"domande",title:"Chiedilo a RABDO",text:"Fai una domanda: potrà diventare un video."},
 ] as const;
 export default function CommunityLab({full=false,fixture=exampleFixture}:{full?:boolean;fixture?:Fixture}) {
   return <div className={styles.community}>
     {!full && <div className={styles.sectionHead}><div><span className={styles.brandLabel}>AC1899.IT · COMMUNITY</span><h2>CURVA 1899</h2><p>Non limitarti a guardare la partita. Di’ la tua.</p></div><Link href="/community" className={styles.enter}>Entra nella community →</Link></div>}
     <p className={styles.demo}>Anteprima interattiva · le prove restano in questa sessione, senza voti pubblici o iscrizioni.</p>
     <div className={styles.mainGrid}><Poll/><Prediction fixture={fixture}/></div>
-    {full?<><div className={styles.mainGrid}><Ratings/><Quiz/></div><div className={styles.mainGrid}><Lineup/><Questions/></div><div className={styles.leaderboard}><div><h3>La classifica della Curva</h3><p>Un punto per l’esito corretto, tre per il risultato esatto. La classifica stagionale partirà con i pronostici ufficiali.</p></div><span>Non ancora attiva</span></div></>:<div className={styles.featureLinks}>{features.map(feature=><Link className={styles.featureLink} href={"/community#"+feature.id} key={feature.id}><span className={styles.icon}><Icon kind={feature.kind}/></span><div><strong>{feature.title}</strong><span>{feature.text}</span></div><span className={styles.arrow}>↗</span></Link>)}</div>}
+    {full?<><div className={styles.mainGrid}><Ratings/><Quiz/></div><div className={styles.mainGrid}><Lineup/><Questions/></div></>:<div className={styles.featureLinks}>{features.map(feature=><Link className={styles.featureLink} href={"/community#"+feature.id} key={feature.id}><span className={styles.icon}><Icon kind={feature.kind}/></span><div><strong>{feature.title}</strong><span>{feature.text}</span></div><span className={styles.arrow}>↗</span></Link>)}</div>}
   </div>;
 }
