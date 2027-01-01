@@ -121,7 +121,7 @@
 .newsFrontFeatured .newsFeatured .newsPhoto img,
 .newsFrontFeatured .newsFeatured:hover .newsPhoto img{transform:none;image-rendering:auto}
 
-/* Six equal news cards + one wide final story: 4 on the first row, 2 + wide on the second. */
+/* Wide lead story in the top-left, then six compact chronological cards. */
 .newsFrontFeatured .newsFeatured{grid-column:span 2;grid-row:auto}
 .newsFrontFeatured .newsFeatured .newsCardLink{min-height:clamp(265px,21vw,340px)}
 .newsFrontFeatured .newsFeatured .newsCopy{padding:clamp(19px,2vw,29px);padding-top:72px;gap:10px}

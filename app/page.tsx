@@ -78,12 +78,12 @@ async function getHomeStories(): Promise<{market: PremiumStory[]; news: PremiumS
     }
     if(hd){
       const [lead]=news.splice(index,1);
-      news.push({...lead,image:hd.image,imageWidth:hd.width,imageHeight:hd.height});
+      news.unshift({...lead,image:hd.image,imageWidth:hd.width,imageHeight:hd.height});
     }else{
       // The large tile uses native-HD RABDO artwork (marked illustrative) if no
       // genuine photo qualifies. Small cards still use their source images.
       const [lead]=news.splice(0,1);
-      news.push({...lead,image:undefined});
+      news.unshift({...lead,image:undefined});
     }
   }
   return {market,news};
@@ -131,7 +131,7 @@ export default async function Home() {
 
       <section id="notizie" className={styles.section}>
         <SectionTitle title="Ultime notizie" href="/news" action="Tutte le notizie"/>
-        {news.length ? <div className={`${styles.newsFrontGrid} ${news.length===7?styles.newsFrontFeatured:""}`}>{news.map((s,i)=><PremiumNewsCard key={s.href} story={s} featured={news.length===7 && i===news.length-1}/>)}</div> : <div className={styles.emptyNews}><Link href="/news">Consulta l’archivio della redazione →</Link></div>}
+        {news.length ? <div className={`${styles.newsFrontGrid} ${news.length===7?styles.newsFrontFeatured:""}`}>{news.map((s,i)=><PremiumNewsCard key={s.href} story={s} featured={news.length===7 && i===0}/>)}</div> : <div className={styles.emptyNews}><Link href="/news">Consulta l’archivio della redazione →</Link></div>}
       </section>
 
       <section id="rabdo-lab" className={styles.section} aria-label="RABDO Lab">
