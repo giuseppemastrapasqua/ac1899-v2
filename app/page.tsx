@@ -5,6 +5,7 @@ import { supabase } from "../lib/supabase";
 import { isTestArticle } from "../lib/article-seo";
 import { getLocalNews, localNewsHref } from "../lib/local-news";
 import { getOfficialMilanCover } from "../lib/acmilan-news";
+import { getHDNewsCover } from "../lib/news-cover-hd";
 import PremiumNewsCard, { type PremiumStory } from "../components/PremiumNewsCard";
 import NewsAutoRefresh from "../components/NewsAutoRefresh";
 import { isMarketStory } from "../lib/news-topic";
@@ -65,6 +66,25 @@ async function getHomeStories(): Promise<{market: PremiumStory[]; news: PremiumS
   const selectedNews = all.filter(s => !marketUrls.has(s.href)).slice(0,5);
   const withCover = async (s:Story): Promise<PremiumStory> => ({ ...s, image:s.image || (s.coverSource ? await getOfficialMilanCover(s.coverSource).catch(()=>undefined) : undefined) });
   const [market,news] = await Promise.all([Promise.all(selectedMarket.map(withCover)),Promise.all(selectedNews.map(withCover))]);
+  if(news.length===5){
+    // Prefer the newest article with a genuinely high-resolution original photo.
+    // The remaining articles retain their date ordering and are never removed.
+    let index=0;
+    let hd=await getHDNewsCover(news[0].image,selectedNews[0].coverSource).catch(()=>undefined);
+    if(!hd){
+      const alternatives=await Promise.all(news.slice(1).map((story,i)=>getHDNewsCover(story.image,selectedNews[i+1].coverSource).catch(()=>undefined)));
+      const found=alternatives.findIndex(Boolean);
+      if(found!==-1){index=found+1;hd=alternatives[found];}
+    }
+    if(hd){
+      const [lead]=news.splice(index,1);
+      news.unshift({...lead,image:hd.image,imageWidth:hd.width,imageHeight:hd.height});
+    }else{
+      // The large tile uses native-HD RABDO artwork (marked illustrative) if no
+      // genuine photo qualifies. Small cards still use their source images.
+      news[0]={...news[0],image:undefined};
+    }
+  }
   return {market,news};
 }
 

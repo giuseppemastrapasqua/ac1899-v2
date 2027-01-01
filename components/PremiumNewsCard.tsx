@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import styles from "../app/rabdo-home.module.css";
 
-export type PremiumStory = { title: string; date: string; href: string; category?: string; source?: string; image?: string; coverId?: string };
+export type PremiumStory = { title: string; date: string; href: string; category?: string; source?: string; image?: string; coverId?: string; imageWidth?: number; imageHeight?: number };
 
 const formatDate = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", timeZone: "Europe/Rome" });
 const formatTime = new Intl.DateTimeFormat("it-IT", { hour:"2-digit", minute:"2-digit", timeZone:"Europe/Rome" });
@@ -20,13 +20,13 @@ export default function PremiumNewsCard({ story, featured = false }: { story: Pr
   },[story.image,story.coverId]);
   const candidate = story.image || (loadedCover && loadedCover.id===story.coverId ? loadedCover.image : undefined);
   const supplied = candidate && (/^https:\/\//i.test(candidate) || /^\/(?!\/)/.test(candidate)) && candidate !== failed ? candidate : undefined;
-  const fallback = /mercato|scouting/i.test(story.category ?? "") ? "/rabdo/tattica.webp" : "/rabdo/hero.webp";
+  const fallback = !featured && /mercato|scouting/i.test(story.category ?? "") ? "/rabdo/tattica.webp" : "/rabdo/hero.webp";
   const image = supplied || fallback;
   const date = new Date(story.date);
   return <article className={featured ? `${styles.premiumNewsCard} ${styles.newsFeatured}` : styles.premiumNewsCard}>
     <Link href={story.href} className={styles.newsCardLink}>
       <div className={styles.newsPhoto}>
-        <img src={image} alt="" loading="lazy" decoding="async" onError={() => setFailed(image)}/>
+        <img src={image} alt="" loading="lazy" decoding="async" width={featured ? (supplied ? story.imageWidth : 1672) : undefined} height={featured ? (supplied ? story.imageHeight : 941) : undefined} onLoad={event => { if(featured && supplied && (event.currentTarget.naturalWidth<1280 || event.currentTarget.naturalHeight<720))setFailed(image); }} onError={() => setFailed(image)}/>
         {!supplied && <span className={styles.newsIllustration}>Immagine illustrativa</span>}
       </div>
       <div className={styles.newsCopy}>

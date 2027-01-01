@@ -116,3 +116,7 @@
 @media(max-width:1050px){.newsFrontFeatured .newsFeatured .newsCardLink{min-height:clamp(340px,55vw,480px)}}
 @media(max-width:720px){.newsFrontFeatured .newsFeatured .newsCardLink{min-height:clamp(305px,84vw,430px)}.newsFrontFeatured .newsFeatured .newsCopy{padding:21px;padding-top:74px;gap:10px}.home .newsFrontFeatured .newsFeatured .newsCopy h3{font-size:clamp(24px,6.6vw,32px)}.newsFrontFeatured .newsFeatured .newsMeta>span{font-size:9px}.newsFrontFeatured .newsFeatured .newsMeta time{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.newsFrontFeatured .newsFeatured .newsRead>span{transition:none}}
+
+/* The featured cover is rendered from a native-HD image without hover enlargement. */
+.newsFrontFeatured .newsFeatured .newsPhoto img,
+.newsFrontFeatured .newsFeatured:hover .newsPhoto img{transform:none;image-rendering:auto}
