@@ -1,178 +1,135 @@
-import { getSerieAFeed } from "../lib/serie-a-feed";
-import SerieALive from "../components/SerieALive";
-import PlayersSocialHome from "../components/PlayersSocialHome";
-import { getRabdoEditorials } from "../lib/rabdo-editorials";
-import { isTestArticle } from "../lib/article-seo";
+import type { Metadata } from "next";
 import Link from "next/link";
-import NewsAutoRefresh from "../components/NewsAutoRefresh";
-import NewsCover from "../components/NewsCover";
-import MatchThreeNumbers from "../components/MatchThreeNumbers";
-import UpcomingMatchCards from "../components/UpcomingMatchCards";
-import ItalianTeamOfWeek from "../components/ItalianTeamOfWeek";
-import NewsletterBox from "../components/NewsletterBox";
-import { getOfficialMilanCover } from "../lib/acmilan-news";
-import { getLocalNews, localNewsHref } from "../lib/local-news";
-import { europaLeague } from "../lib/home-standings";
-import { italianWonderkids } from "../lib/italian-wonderkids";
-import { milanSquad } from "../lib/milan-squad";
-import { sectionMetadata } from "../lib/site-seo";
+import { getSerieAFeed } from "../lib/serie-a-feed";
 import { supabase } from "../lib/supabase";
-import styles from "./home.module.css";
+import { isTestArticle } from "../lib/article-seo";
+import styles from "./rabdo-home.module.css";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = {
+  title: { absolute: "AC1899.IT · RABDO | Il calcio, oltre il risultato" },
+  description: "Analisi tattica, scouting, documentari e Match Center: il calcio oltre il risultato, con Rabdo.",
+  alternates: { canonical: "/" },
+  openGraph: { title: "AC1899.IT · Il calcio, oltre il risultato", description: "Analisi, tattica e storie del Milan.", url: "/", images: ["/rabdo/hero.webp"] },
+};
 
-export const metadata = sectionMetadata("/");
+const YT = "https://www.youtube.com/@rabdoac1899";
+const VIDEO = {
+  mercato: "https://youtu.be/EO_1uYqHL60",
+  monza: "https://youtu.be/d1CbOhQlXas",
+  krosche: "https://youtu.be/d2WD8cFbZQM",
+  storia: "https://youtu.be/kJAZY1CI2Go",
+};
+const premiere = Date.parse("2027-01-01T20:00:00+01:00");
 
-type Story = { title: string; source: string; date: string; category?: string; href: string; image?: string; coverSource?: string };
-function dateLabel(date: string) {
-  const hasTime = /T\d{2}:\d{2}/.test(date);
-  return new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", day: "numeric", month: "short", ...(hasTime ? { hour: "2-digit", minute: "2-digit" } : {}) }).format(new Date(date));
+type MarketStory = { id: string | number; title: string; created_at: string };
+const dateFormat = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", timeZone: "Europe/Rome" });
+const updateFormat = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+const background = (file: string) => ({ backgroundImage: `linear-gradient(90deg, rgba(7,8,9,.93), rgba(7,8,9,.4) 57%, rgba(7,8,9,.03)), url('/rabdo/${file}.webp')` });
+
+function SectionTitle({ title, href, action }: { title: string; href?: string; action?: string }) {
+  return <div className={styles.sectionTitle}><h2>{title}</h2><span aria-hidden="true"/>{href && <Link href={href}>{action || "Esplora"} <span aria-hidden="true">→</span></Link>}</div>;
 }
-function StoryMeta({ story }: { story: Story }) {
-  return <p className={styles.meta}><time dateTime={story.date}>{dateLabel(story.date)}</time><span>{story.source}</span></p>;
+function VideoCard({ image, category, title, description, href, episode }: { image: string; category: string; title: string; description: string; href: string; episode?: string }) {
+  return <a className={styles.videoCard} href={href} target="_blank" rel="noopener noreferrer">
+    <div className={styles.thumb}><img src={`/rabdo/${image}.webp`} alt="" loading="lazy"/><span className={styles.play} aria-hidden="true">▶</span></div>
+    <div className={styles.cardText}><div className={styles.kicker}>{category}{episode && <span> · {episode}</span>}</div><h3>{title}</h3><p>{description}</p><span className={styles.cardLink}>Guarda il video →</span></div>
+  </a>;
 }
-function SectionHeading({ title, href, label = "Vedi tutto" }: { title: string; href: string; label?: string }) {
-  return <header className={styles.sectionHeading}><h2>{title}</h2><Link href={href}>{label}</Link></header>;
+
+async function getMarketStories(): Promise<MarketStory[]> {
+  try {
+    const { data, error } = await supabase.from("news").select("id,title,created_at")
+      .ilike("category", "%mercato%").order("created_at", { ascending: false }).limit(12).abortSignal(AbortSignal.timeout(4500));
+    if (error || !data) return [];
+    const seen = new Set<string>();
+    return data.filter((s: MarketStory) => {
+      if (!s.title || !s.created_at || isTestArticle(s.title) || !Number.isFinite(Date.parse(s.created_at)) || Date.parse(s.created_at) > Date.now()) return false;
+      const key = s.title.toLocaleLowerCase("it").replace(/[^\p{L}\p{N}]/gu, "");
+      if (seen.has(key)) return false;
+      seen.add(key); return true;
+    }).slice(0, 4);
+  } catch { return []; }
 }
 
 export default async function Home() {
-  const [local, editorialResult, videoResult] = await Promise.all([
-    getLocalNews(),
-    supabase.from("news").select("id,title,category,image_url,created_at").order("created_at", { ascending: false }).limit(24).abortSignal(AbortSignal.timeout(5000)),
-    supabase.from("creator_videos").select("id,title,creator,youtube_url,published_at").order("published_at", { ascending: false }).limit(3).abortSignal(AbortSignal.timeout(5000)),
-  ]);
-  const rabdoEditorials = await getRabdoEditorials();
-  const fanResult = await supabase.from("ac1899_fan_published").select("id,title,author_name,image_url,published_at").eq("id", "7348933b-2241-4c1d-a1e2-3b50bae43f2b").maybeSingle();
-  const fan = fanResult.data;
-  const all: Story[] = [
-    ...(fan ? [{title:fan.title,source:fan.author_name,date:fan.published_at,category:"Diamo voce ai tifosi",image:fan.image_url,href:`/milan-sui-social/${fan.id}`}] : []),
-    ...local.map(story => ({ ...story, source: story.hideSource ? "" : story.source, href: localNewsHref(story.id) })),
-    ...(editorialResult.data ?? []).map(story => ({ title: story.title, source: "Redazione AC1899", date: story.created_at, category: story.category, image: story.image_url, href: `/news/${story.id}` })),
-  ];
-  const seen = new Set<string>();
-  const sorted = all.filter(story => !isTestArticle(story.title) && Number.isFinite(Date.parse(story.date)) && Date.parse(story.date) <= Date.now())
-    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date) || a.href.localeCompare(b.href))
-    .filter(story => { const key = story.title.toLocaleLowerCase("it").replace(/[^\p{L}\p{N}]/gu, ""); if (seen.has(key)) return false; seen.add(key); return true; });
-  // Rabdo: keep both morning pieces in the opening until 11:00 Rome today.
-  const morningPins = Date.now() < Date.parse("2026-11-23T11:00:00+01:00")
-    ? new Set(["/news/13", "/news/14"]) : new Set<string>();
-  sorted.sort((a,b) => Number(morningPins.has(b.href)) - Number(morningPins.has(a.href)) || Date.parse(b.date) - Date.parse(a.date));
-  const featured = await Promise.all(sorted.slice(0, 12).map(async story => ({ ...story,
-    image: story.image || (story.coverSource ? await getOfficialMilanCover(story.coverSource) : undefined),
-  })));
-  const [lead, ...others] = featured;
-  const side = others.slice(0, 2);
-  const more = others.slice(2, 11);
-  const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("it").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  const squadNames = milanSquad.flatMap(group => group.players.map(player => normalize(player[1].split(" ").slice(1).join(" ")))).filter(name => name.length > 3);
-  const medicalPlayers = new Set<string>();
-  const medical = sorted.filter(story => {
-    if (!/infortun|rientr|recuper|esami|precauz|risonanza|maignan/i.test(story.title) || story.category === "Interviste") return false;
-    const title = ` ${normalize(story.title)} `;
-    const players = squadNames.filter(name => title.includes(` ${name} `));
-    if (!players.some(name => !medicalPlayers.has(name))) return false;
-    players.forEach(name => medicalPlayers.add(name));
-    return true;
-  }).slice(0, 2);
-  const topics = [
-    { title: "Mercato", query: "", category: "Mercato", pattern: /mercato|endrick|tresoldi|prestito|rinnovo/i },
-    { title: "Nazionali", query: "", category: "Nazionali", pattern: /nazional|francia|portogallo|pulisic|belgio|azzurr/i },
-  ];
-  const womenStories = sorted.filter(story => /femminil|women|rossoner[e]/i.test(story.title + " " + story.category)).slice(0, 3);
-  const womenLead = womenStories[0];
-  const womenImage = womenLead?.image || (womenLead?.coverSource ? await getOfficialMilanCover(womenLead.coverSource) : undefined);
-  const leagueFeed = await getSerieAFeed();
-  const europeanMilan = europaLeague.find(row => row[1] === "AC Milan");
-  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(new Date());
-  return <main className={`ac1899-home ${styles.home}`}>
-    <NewsAutoRefresh />
-    <div className={styles.masthead}><div className={styles.wrap}>
-      <p>IL MILAN, OGNI GIORNO. <strong>CON RABDO.</strong></p>
-      <nav aria-label="Accesso rapido"><Link href="#ultime-notizie">Ultime notizie</Link><Link href="#punto-rabdo">Il punto di Rabdo</Link><Link href="/campionato/analisi">Verso la prossima</Link></nav>
-    </div></div>
-    <div className={styles.wrap}>
-      {lead && <div className={styles.latestStrip}><span>ULTIMA PUBBLICAZIONE</span><time dateTime={lead.date}>{dateLabel(lead.date)}</time><Link href={lead.href}>{lead.title}</Link></div>}
-      <section className={styles.opening} aria-label="Notizie in primo piano">
-        {lead ? <article className={styles.lead}>
-          <Link href={lead.href} aria-label={`Leggi: ${lead.title}`}><NewsCover image={lead.image} title={lead.title} category={lead.category} /></Link>
-          <div className={styles.leadCopy}><span className={styles.eyebrow}>{lead.category || "Primo piano"}</span><h1><Link href={lead.href}>{lead.title}</Link></h1><StoryMeta story={lead} /><Link className={styles.readLink} href={lead.href}>Leggi l’articolo</Link></div>
-        </article> : <div className={styles.panel}><h1>Il tuo quotidiano rossonero</h1><Link href="/news">Apri l’archivio notizie</Link></div>}
-        <div className={styles.sideNews}>{side.map(story => <article key={story.href}>
-          <Link href={story.href} tabIndex={-1} aria-hidden="true"><NewsCover image={story.image} title={story.title} category={story.category} /></Link>
-          <div><span className={styles.eyebrow}>{story.category || "Notizie"}</span><h2><Link href={story.href}>{story.title}</Link></h2><StoryMeta story={story} /></div>
-        </article>)}</div>
+  const [market, feed] = await Promise.all([getMarketStories(), getSerieAFeed().catch(() => null)]);
+  const now = Date.now();
+  const monzaPublished = now >= premiere;
+  const milanGames = (feed?.matches || []).filter(m => [m.home, m.away].includes("AC Milan"));
+  const last = milanGames.filter(m => m.finished && Date.parse(m.date) <= now && m.homeGoals !== null && m.awayGoals !== null).sort((a,b) => Date.parse(b.date) - Date.parse(a.date))[0];
+  const next = milanGames.filter(m => !m.finished && !m.live && Date.parse(m.date) > now).sort((a,b) => Date.parse(a.date) - Date.parse(b.date))[0];
+  const table = feed?.fixturesAvailable ? feed.rows.find(r => r[1] === "AC Milan") : undefined;
+  const feedTime = feed?.checkedAt && Number.isFinite(Date.parse(feed.checkedAt)) ? updateFormat.format(new Date(feed.checkedAt)) : "";
+  return <main className={styles.home}>
+    <div className={styles.ticker} aria-label="In evidenza">
+      <a href={VIDEO.mercato} target="_blank" rel="noopener noreferrer"><img src="/rabdo/mercato.webp" alt=""/><div><span>MERCATO · EP.1/27</span><strong>Le alternative a Ramos</strong></div></a>
+      {monzaPublished ? <a href={VIDEO.monza} target="_blank" rel="noopener noreferrer"><img src="/rabdo/match.webp" alt=""/><div><span>MATCH LAB · EP.2/27</span><strong>Monza–Milan: la partita da leggere</strong></div></a> : <Link href="#match-center"><img src="/rabdo/match.webp" alt=""/><div><span>MATCH LAB · 1 GEN, 20:00</span><strong>Monza–Milan: la partita da leggere</strong></div></Link>}
+      <a href={VIDEO.storia} target="_blank" rel="noopener noreferrer"><img src="/rabdo/storia.webp" alt=""/><div><span>STORIE ROSSONERE</span><strong>La voglia di esserci</strong></div></a>
+    </div>
+
+    <section className={styles.opening} aria-label="In primo piano">
+      <article className={styles.hero}>
+        <div className={styles.heroContent}><span className={styles.heroLabel}>RABDO LAB</span><h1>IL CALCIO,<br/>OLTRE IL RISULTATO.</h1><p>Analisi, tattica e storie del Milan.</p><a className={styles.primary} href={monzaPublished ? VIDEO.monza : VIDEO.mercato} target="_blank" rel="noopener noreferrer"><span aria-hidden="true">▶</span> Guarda l’ultimo video</a></div>
+      </article>
+      <div className={styles.side}>
+        <article className={styles.sideStory} style={background("match")}>
+          <div className={styles.sideContent}><span className={styles.heroLabel}>PRE MATCH · EP.2/27</span><h2>Monza–Milan:<br/>la partita da leggere.</h2>{monzaPublished ? <a href={VIDEO.monza} target="_blank" rel="noopener noreferrer">Guarda l’analisi →</a> : <p className={styles.scheduled}>In uscita oggi alle 20:00</p>}</div>
+        </article>
+        <a className={`${styles.sideStory} ${styles.scoutSide}`} href={VIDEO.krosche} target="_blank" rel="noopener noreferrer">
+          <img src="/rabdo/krosche.webp" alt="Copertina del video sul metodo Krösche"/>
+          <div className={styles.scoutShade}><span className={styles.heroLabel}>SCOUTING LAB</span><h2>Il metodo Krösche</h2><span className={styles.cardLink}>Guarda lo studio →</span></div>
+        </a>
+      </div>
+    </section>
+
+    <div className={styles.body}>
+      <section id="rabdo-lab" className={styles.section} aria-label="RABDO Lab">
+        <SectionTitle title="RABDO Lab" href={YT} action="Tutti i video"/>
+        <div className={styles.editorialGrid}>
+          <Link className={styles.featureCard} href="#match-center" style={{backgroundImage:"linear-gradient(0deg,#070809 2%,transparent 80%),url('/rabdo/tattica.webp')"}}><span>TATTICA</span><h3>Imparare a leggere la partita</h3><p>Movimenti, principi e scelte di gioco.</p></Link>
+          <Link className={styles.featureCard} href="#scouting" style={{backgroundImage:"linear-gradient(0deg,#070809 2%,transparent 80%),url('/rabdo/match.webp')"}}><span>SCOUTING</span><h3>Oltre il nome, il profilo</h3><p>Analisi tecnica, numeri e compatibilità.</p></Link>
+          <Link className={styles.featureCard} href="#documentari" style={{backgroundImage:"linear-gradient(0deg,#070809 2%,transparent 80%),url('/rabdo/storia.webp')"}}><span>DOCUMENTARI</span><h3>Le storie dietro il calcio</h3><p>Il racconto oltre i novanta minuti.</p></Link>
+        </div>
       </section>
-      <section className={styles.panel} style={{marginBottom:28,borderTop:"4px solid #c40020"}} aria-labelledby="cardinale-focus"><span className={styles.eyebrow}>IL FOCUS · PROPRIETÀ E FUTURO DEL MILAN</span><h2 id="cardinale-focus">Gerry Cardinale, tutte le notizie</h2><p>RedBird, investimenti, stadio e strategie: notizie, dichiarazioni e indiscrezioni attribuite alle fonti.</p><div className={styles.newsGrid}>{sorted.filter(story => /cardinale|redbird|red bird/i.test(story.title)).slice(0,3).map(story => <Link className={styles.topicStory} href={story.href} key={story.href}><time dateTime={story.date}>{dateLabel(story.date)}</time><strong>{story.title}</strong></Link>)}</div><Link href="/news?q=Cardinale">Tutto il focus Cardinale</Link></section>
-      <div className={styles.newsLayout}>
-        <section id="ultime-notizie" className={styles.newsSection}>
-          <SectionHeading title="Il filo rossonero" href="/news" label="Tutte le notizie" />
-          <p className={styles.intro}>Le ultime pubblicazioni, dalla più recente. L’orario è quello dell’articolo.</p>
-          <div className={styles.newsGrid}>{more.map(story => <article className={styles.newsCard} key={story.href}>
-            <Link href={story.href} tabIndex={-1} aria-hidden="true"><NewsCover image={story.image} title={story.title} category={story.category} /></Link>
-            <div className={styles.cardCopy}><span className={styles.eyebrow}>{story.category || "Notizie"}</span><h3><Link href={story.href}>{story.title}</Link></h3><StoryMeta story={story} /></div>
-          </article>)}</div>
-          <Link className={styles.archiveLink} href="/news">Esplora l’archivio completo</Link>
-        </section>
-        <aside className={styles.sidebar} aria-label="La voce di Rabdo e aggiornamenti Milan">
-          <section id="punto-rabdo" className={styles.rabdo} aria-labelledby="rabdo-title">
-            <div className={styles.rabdoTop}><span className={styles.eyebrow}>LA MIA OPINIONE</span><span className={styles.signature} aria-hidden="true">R.</span></div>
-            <h2 id="rabdo-title">Il punto<br />di Rabdo<span>.</span></h2>
-            <p className={styles.rabdoClaim}>La mia lettura del Milan.<br />Ogni mattina, senza giri di parole.</p>
-            {rabdoEditorials[0] && <article aria-label="Editoriale del giorno" style={{borderTop:"1px solid #555",paddingTop:18}}>
-              <p style={{fontSize:14,fontWeight:800}}>L’EDITORIALE DEL GIORNO · <time dateTime={rabdoEditorials[0].created_at}>{dateLabel(rabdoEditorials[0].created_at)}</time></p>
-              <Link href={"/news/" + rabdoEditorials[0].id} aria-label={"Leggi l’editoriale: " + rabdoEditorials[0].title}><NewsCover image={rabdoEditorials[0].image_url || undefined} title={rabdoEditorials[0].title} category="Editoriale" /></Link>
-              <h3 style={{fontSize:26,lineHeight:1.15,margin:"16px 0 10px"}}><Link href={"/news/" + rabdoEditorials[0].id}>{rabdoEditorials[0].title}</Link></h3>
-              <p>{rabdoEditorials[0].subtitle?.replace(/^Il punto di Rabdo\s*[·—–-]\s*/i, "")}</p>
-              <Link href={"/news/" + rabdoEditorials[0].id} style={{display:"inline-block",background:"#c40020",color:"white",padding:"12px 16px",borderRadius:7,fontWeight:800}}>Leggi l’editoriale</Link>
-            </article>}
-            <p style={{marginTop:22}}><Link href="/editoriali">Tutti gli editoriali precedenti</Link></p>
-            <p className={styles.byline}>Rabdo <span>· AC1899</span></p>
-          </section>
-          <section className={styles.panel} aria-labelledby="situation-title"><span className={styles.eyebrow}>IL PUNTO SULLA SQUADRA</span><h2 id="situation-title">Situazione Milan</h2>
-            {medical.length ? medical.map(story => <Link key={story.href} className={styles.updateLink} href={story.href}><time dateTime={story.date}>{dateLabel(story.date)}</time><strong>{story.title}</strong><span>{story.source}</span></Link>) : <p>Notizie e aggiornamenti della prima squadra nell’archivio.</p>}
-            <Link className={styles.readLink} href="/milan">Rosa e statistiche giocatori</Link>
-          </section>
-          <section className={styles.panel}><span className={styles.eyebrow}>CERCA IL TUO ARGOMENTO</span><h2>Dentro la notizia</h2>
-            <form action="/news" className={styles.search}><label htmlFor="home-search">Giocatore o argomento</label><div><input id="home-search" name="q" placeholder="Maignan, mercato…" /><button type="submit">Cerca</button></div></form>
-            <div className={styles.chips}>{["Maignan", "Pulisic", "Ramos", "Rinnovo"].map(name => <Link key={name} href={name === "Rinnovo" ? "/news?q=Rinnovo" : `/dossier/${name.toLowerCase()}`}>{name}</Link>)}</div>
-          </section>
-        </aside>
-      </div>
+
+      <section id="match-center" className={styles.section}>
+        <SectionTitle title="Match Center" href="/campionato" action="Campionato"/>
+        <div className={styles.matchPanel} id="ai-room">
+          <div className={styles.matchHead}><span className={styles.kicker}>SERIE A</span>{feedTime && feed?.fixturesAvailable && <span className={styles.dataSource}>{feed.stale ? "Ultimo aggiornamento disponibile: " : "Aggiornamento: "}{feedTime} · {feed.source}</span>}</div>
+          <div className={styles.matchGrid}>
+            <Link href="/match" className={styles.matchBlock}><span className={styles.kicker}>ULTIMA PARTITA</span>{last ? <><div className={styles.score}><span>{last.home}</span><strong>{last.homeGoals} : {last.awayGoals}</strong><span>{last.away}</span></div><p>{dateFormat.format(new Date(last.date))} · Risultato finale</p></> : <><h3>Risultati e report</h3><p>Consulta i risultati e le partite disputate.</p></>}<span className={styles.cardLink}>Risultati →</span></Link>
+            <Link href="/campionato/analisi" className={styles.matchBlock}><span className={styles.kicker}>LA PROSSIMA</span>{next ? <><h3>{next.home} – {next.away}</h3><p>{updateFormat.format(new Date(next.date))}</p></> : <><h3>Verso la prossima gara</h3><p>Calendario e analisi dell’avversario.</p></>}<span className={styles.cardLink}>Analisi tattica →</span></Link>
+            <Link href="/campionato" className={styles.matchBlock}><span className={styles.kicker}>CLASSIFICA</span>{table ? <><div className={styles.standing}><strong>{table[0]}°</strong><span>{table[2]} punti<br/>{table[3]} partite</span></div><p>AC Milan</p></> : <><h3>Serie A</h3><p>Classifica e statistiche aggiornate nella sezione campionato.</p></>}<span className={styles.cardLink}>Classifica →</span></Link>
+          </div>
+        </div>
+        <div className={styles.matchActions}><Link href="/campionato/analisi">Match Analyst</Link><Link href="/milan">Rosa e statistiche</Link><Link href="/europa-league" id="europa">Europa League</Link><Link href="/avversario">Analisi avversario</Link></div>
+        {!monzaPublished && <p className={styles.notice}>EP.2/27 · L’analisi video Monza–Milan è programmata per il 1° gennaio alle 20:00 (ora italiana).</p>}
+      </section>
+
+      <section id="scouting" className={styles.section}>
+        <SectionTitle title="Scouting Center" href="/wonderkids" action="Esplora i talenti"/>
+        <div className={styles.videoGrid}>
+          <VideoCard image="mercato" category="SCOUTING & MERCATO" episode="EP.1/27" title="Endrick e le alternative a Ramos" description="Quale profilo serve al Milan: un’alternativa o un attaccante complementare?" href={VIDEO.mercato}/>
+          <VideoCard image="krosche" category="METODO SCOUTING" title="Il metodo Krösche" description="I difensori scelti in passato e i profili da valutare. Analisi, non indiscrezioni." href={VIDEO.krosche}/>
+        </div>
+        <div className={styles.matchActions}><Link href="/wonderkids">Wonderkids</Link><Link href="/mercato">Operazioni di mercato</Link><Link href="/statistiche">Statistiche</Link></div>
+      </section>
+
+      <section id="documentari" className={styles.section}>
+        <SectionTitle title="Documentari e storie"/>
+        <div className={styles.docGrid}>
+          <VideoCard image="voglia" category="STORIE ROSSONERE" title="La voglia di esserci" description="Un viaggio nel sentimento rossonero, tra memoria e futuro." href={VIDEO.storia}/>
+          <article className={styles.upcomingDoc} style={background("storia")}><div><span className={styles.kicker}>IN PREPARAZIONE · RABDO DOC</span><h3>Gonzalo Ramos</h3><p>La storia, il percorso e l’identità del centravanti. Un documentario in lavorazione.</p></div></article>
+        </div>
+      </section>
+
+      <section id="notizie" className={styles.section}>
+        <SectionTitle title="Notizie di mercato" href="/news?categoria=Mercato" action="Tutte le notizie"/>
+        {market.length ? <div className={styles.newsGrid}>{market.map(s => <Link className={styles.newsItem} href={`/news/${s.id}`} key={s.id}><time dateTime={s.created_at}>{dateFormat.format(new Date(s.created_at))}</time><h3>{s.title}</h3><span aria-hidden="true">→</span></Link>)}</div> : <div className={styles.emptyNews}><p>Consulta le notizie e gli aggiornamenti di mercato nell’archivio della redazione.</p><Link href="/news?categoria=Mercato">Apri l’archivio mercato →</Link></div>}
+      </section>
+      <section className={styles.join}><div><span className={styles.kicker}>RABDO SU YOUTUBE</span><h2>Il calcio si capisce insieme.</h2><p>Guarda le analisi complete e condividi la tua lettura nei commenti.</p></div><a className={styles.primary} href={YT} target="_blank" rel="noopener noreferrer">Vai al canale RABDO →</a></section>
+      <div className={styles.fineprint}><span>AC1899.IT è un progetto editoriale indipendente. Le immagini illustrative non sono riprese di partite.</span><Link href="/archivio-home">Archivio del sito</Link><Link href="/community">Community</Link></div>
     </div>
-    <div className={styles.wrap}><section className={styles.womenBox} id="milan-femminile" aria-labelledby="women-home-title">
-      <header className={styles.womenHeading}><div><span className={styles.eyebrow}>LE ROSSONERE</span><h2 id="women-home-title">Milan Femminile</h2><p>Notizie, partite e protagoniste. Uno spazio tutto per loro.</p></div><Link href="/milan-femminile">Entra nel mondo rossonero</Link></header>
-      <div className={styles.womenGrid}>
-        {womenLead?<article className={styles.womenLead}><Link href={womenLead.href} aria-label={"Leggi: "+womenLead.title}><NewsCover image={womenImage} title={womenLead.title} category="Femminile"/></Link><StoryMeta story={womenLead}/><h3><Link href={womenLead.href}>{womenLead.title}</Link></h3><Link className={styles.womenRead} href={womenLead.href}>Leggi l’articolo</Link></article>:<div><h3>Segui le rossonere</h3><p>Le prossime pubblicazioni dedicate al Milan femminile saranno raccolte qui.</p></div>}
-        <div className={styles.womenSide}>{womenStories.slice(1).map(story=><article key={story.href}><StoryMeta story={story}/><h3><Link href={story.href}>{story.title}</Link></h3></article>)}<nav aria-label="Approfondisci il Milan femminile"><Link href="/news?categoria=Femminile">Tutte le notizie</Link><Link href="/milan-femminile#partite">Partite e risultati</Link><Link href="/milan-femminile#rosa">La rosa delle rossonere</Link><Link href="/milan-femminile#classifica">Classifica Serie A Women</Link></nav></div>
-      </div>
-    </section></div>
-    <div className={styles.socialBand} id="milan-sui-social"><div className={styles.wrap}><PlayersSocialHome /></div></div>
-    <section className={styles.videoBand}><div className={styles.wrap}>
-      <div className={styles.videoIntro}><span className={styles.eyebrow}>LA VOCE DI AC1899</span><h2>Rabdo, a tutto Milan.</h2><p>Il programma da lunedì: un video al giorno durante la settimana, il prepartita e il commento dopo il fischio finale.</p><Link href="/creator-video">Entra nella Creator Room</Link></div>
-      <div className={styles.videoSchedule}>{[["OGNI MATTINA", "L’editoriale", "Il tema del giorno, la mia opinione."], ["PRIMA E DOPO LA GARA", "Dentro la partita", "Attese, scelte e commento a caldo."], ["DURANTE LA SETTIMANA", "Un video al giorno", "I temi li scegliamo insieme."]].map(([label, title, text]) => <div key={title}><span>{label}</span><h3>{title}</h3><p>{text}</p></div>)}</div>
-      {!!videoResult.data?.length && <div className={styles.publishedVideos}><h3>Già nella Creator Room</h3>{videoResult.data.filter(video => /^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(video.youtube_url || "")).map(video => <a key={video.id} href={video.youtube_url} target="_blank" rel="noopener noreferrer"><span>VIDEO · {video.creator}</span><strong>{video.title}</strong></a>)}</div>}
-    </div></section>
-    <div className={styles.sportBand} id="ai-room"><div className={styles.wrap}>
-      <UpcomingMatchCards today={today} />
-      <SectionHeading title="Il campo, in breve" href="/campionato/analisi" label="Analisi e grafici completi" />
-      <div className={styles.matchLayout}><MatchThreeNumbers /><div className={styles.competitions}>
-        <section className={styles.leagueCard}><span className={styles.eyebrow}>SERIE A · 2026/27</span><h3>La corsa in campionato</h3><SerieALive initial={leagueFeed} mode="summary" /><Link href="/campionato">Classifica e statistiche</Link></section>
-        <section id="europa" className={styles.europeCard}><span className={styles.eyebrow}>EUROPA LEAGUE · 2026/27</span><h3>Il cammino europeo</h3>{europeanMilan && <div className={styles.stats}><div><strong>{europeanMilan[0]}°</strong><span>Posizione</span></div><div><strong>{europeanMilan[2]}</strong><span>Punti</span></div><div><strong>{europeanMilan[3]}</strong><span>Partite</span></div></div>}<p>Situazione dopo quattro giornate.</p><Link href="/europa-league">Risultati e prossimo avversario</Link></section>
-      </div></div>
-      <section id="serie-a-oggi" className="mt-6 rounded-2xl bg-white p-4 text-gray-900 sm:p-6" aria-label="Risultati e classifica Serie A"><SerieALive initial={leagueFeed} /></section>
-    </div></div>
-    <div className={styles.wrap}>
-      <section className={styles.topicSection} aria-label="Notizie per argomento">{topics.map(topic => {
-        const stories = sorted.filter(story => topic.pattern.test(story.title + " " + story.category)).slice(0, 3);
-        return <div key={topic.title} className={styles.topicCard}><SectionHeading title={topic.title} href={topic.title === "Milan Femminile" ? "/milan-femminile" : `/news?categoria=${encodeURIComponent(topic.category)}`} label="Esplora" />{stories.length ? stories.map(story => <Link className={styles.topicStory} href={story.href} key={story.href}><time dateTime={story.date}>{dateLabel(story.date)}</time><strong>{story.title}</strong></Link>) : <p>Scopri le notizie e gli approfondimenti della sezione.</p>}</div>;
-      })}</section>
-    </div>
-    <div className={styles.youthBand}><div className={styles.wrap}>
-      <SectionHeading title="Il futuro è già qui" href="/wonderkids" label="Tutti i Wonderkids" />
-      <p className={styles.intro}>Talenti italiani Under 18, in Serie A, B, C e all’estero. Selezione editoriale e rendimento documentato.</p>
-      <div className={styles.youngGrid}>{italianWonderkids.slice(0, 3).map(player => <Link key={player.name} className={styles.youngCard} href="/wonderkids"><span>{player.role} · {player.national}</span><h3>{player.name}</h3><p>{player.club}</p><p>{player.evidence}</p></Link>)}</div>
-      <details className={styles.lineup}><summary>Scopri l’undici italiano Under 18 della settimana</summary><ItalianTeamOfWeek /></details>
-    </div></div>
-    <div className={styles.wrap}><div className={styles.bottomLinks}><Link href="/mvp-del-mese"><span>I PROTAGONISTI</span><strong>MVP, mese dopo mese</strong><p>L’archivio dei premi e dei giocatori decisivi.</p></Link><Link href="/community"><span>LA COMMUNITY</span><strong>Il Milan si vive insieme</strong><p>Entra nello spazio dei tifosi rossoneri.</p></Link></div><NewsletterBox /></div>
   </main>;
 }

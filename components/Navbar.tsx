@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import homeStyles from "../app/rabdo-home.module.css";
 import BrandMark from "./BrandMark";
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 
 export default function Navbar() {
+  const pathname = usePathname();
   const [signedIn, setSignedIn] = useState(false);
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
@@ -28,6 +31,10 @@ export default function Navbar() {
     { label: "Community", href: "/community" },
   ];
 
+  if (pathname === "/") {
+    const homeLinks = [{ label: "Home", href: "/" }, { label: "Match Center", href: "/#match-center" }, { label: "RABDO Lab", href: "/#rabdo-lab" }, { label: "Scouting", href: "/#scouting" }, { label: "Documentari", href: "/#documentari" }, { label: "Notizie", href: "/#notizie" }];
+    return <header className={homeStyles.nav}><nav className={homeStyles.navInner} aria-label="Navigazione principale RABDO"><Link href="/" className={homeStyles.brand} aria-label="AC1899.IT · RABDO Home"><b>AC1899<em>.IT</em></b><small>RABDO</small></Link><div className={homeStyles.navLinks}>{homeLinks.map(link => <Link key={link.href} href={link.href}>{link.label}</Link>)}</div><a className={homeStyles.navButton} href="https://www.youtube.com/@rabdoac1899" target="_blank" rel="noopener noreferrer">▶ Guarda RABDO</a><details className={homeStyles.navMobile}><summary>Menu</summary><div>{homeLinks.map(link => <Link key={link.href} href={link.href}>{link.label}</Link>)}<Link href="/admin">Admin</Link><Link href="/iscriviti">{signedIn ? "Il mio account" : "Iscriviti"}</Link></div></details></nav></header>;
+  }
   return (
     <header
       className="site-navbar"
