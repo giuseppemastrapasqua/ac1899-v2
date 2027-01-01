@@ -131,3 +131,18 @@
 @media(max-width:1050px){.newsFrontFeatured .newsFeatured .newsCardLink{min-height:clamp(265px,40vw,345px)}}
 @media(max-width:720px){.newsFrontFeatured .newsFeatured .newsCardLink{min-height:clamp(240px,65vw,310px)}.newsFrontFeatured .newsFeatured .newsCopy{padding:19px;padding-top:68px;gap:9px}.home .newsFrontFeatured .newsFeatured .newsCopy h3{font-size:clamp(23px,5.9vw,29px)}}
 @media(max-width:350px){.newsFrontFeatured .newsFeatured{grid-column:auto}}
+
+/* Publication freshness: visibly new, without making every card a breaking alert. */
+.freshBadge{position:absolute;top:10px;left:10px;z-index:3;display:inline-flex;align-items:center;gap:6px;max-width:calc(100% - 20px);padding:6px 9px;border-radius:3px;font:700 10px/1.2 "Rabdo Manrope",Arial,sans-serif;letter-spacing:.075em;white-space:nowrap;box-shadow:0 2px 10px #0005}
+.hotBadge{background:#d72633;color:#fff;border:1px solid #fb505a}
+.hotBadge:before,.tickerNew:before{content:"";width:6px;height:6px;border-radius:50%;background:#fff;flex:none}
+.recentBadge{background:#101215ed;color:#f2f3f5;border:1px solid #999da6}
+.freshCard{border-color:#e24650!important;box-shadow:0 0 0 1px #e246501f,0 5px 22px #9b1d251c}
+.newsFrontFeatured .newsFeatured .newsPhoto .freshBadge{top:12px;left:12px}
+.ticker .tickerFresh{border-color:#ed4652!important;background:linear-gradient(115deg,#291217,#141619 72%);box-shadow:0 0 0 1px #ed465220}
+.ticker .tickerImage{position:relative;flex:none;min-width:0;align-self:center;overflow:hidden;border-radius:3px}
+.ticker .tickerImage img{display:block}
+.ticker .tickerNew{position:absolute;left:5px;top:5px;display:inline-flex;align-items:center;gap:4px;padding:4px 6px;margin:0;font:700 9px/1.1 "Rabdo Manrope",Arial,sans-serif;letter-spacing:.07em;color:#fff;background:#d72633;border:1px solid #fa5c66;border-radius:3px;box-shadow:0 2px 8px #0007}
+.ticker .tickerCopy{min-width:0;flex:1}
+.sideStory>.freshBadge{top:12px;left:12px}
+@media(max-width:720px){.freshBadge{top:6px;left:6px;padding:4px 6px;font-size:9px;letter-spacing:.03em;max-width:calc(100% - 12px)}.ticker .tickerNew{font-size:8px}.newsFrontFeatured .newsFeatured .newsPhoto .freshBadge{top:10px;left:10px}}

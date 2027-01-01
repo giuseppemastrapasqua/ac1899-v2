@@ -8,7 +8,7 @@ import { matchesNewsCategory } from "../lib/news-topic";
 export type ArchiveEntry = { title: string; date: string; source: string; href: string; image?: string; category?: string; coverId?: string };
 const pageSize = 12;
 
-export default function NewsArchive({ entries, initialQuery = "", initialCategory = "" }: { entries: ArchiveEntry[]; initialQuery?: string; initialCategory?: string }) {
+export default function NewsArchive({ entries, initialQuery = "", initialCategory = "", referenceTime }: { entries: ArchiveEntry[]; initialQuery?: string; initialCategory?: string; referenceTime?: number }) {
   const [query, setQuery] = useState(initialQuery);
   const [source, setSource] = useState("");
   const [page, setPage] = useState(0);
@@ -36,7 +36,7 @@ export default function NewsArchive({ entries, initialQuery = "", initialCategor
       </div>
       <p className={styles.newsCounter} aria-live="polite">{filtered.length} articoli</p>
       <div className={styles.archiveNewsGrid}>
-        {shown.map(item => <PremiumNewsCard key={item.href} story={item}/>)}
+        {shown.map(item => <PremiumNewsCard key={item.href} story={item} referenceTime={referenceTime}/>)}
       </div>
       {filtered.length === 0 && <p className={styles.emptyNews}>Nessun articolo corrisponde ai filtri. Prova un altro nome o scegli tutti gli argomenti.</p>}
       {filtered.length > pageSize && <nav className={styles.newsPagination} aria-label="Pagine archivio">

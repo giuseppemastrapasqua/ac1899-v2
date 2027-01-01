@@ -60,7 +60,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
       <NewsAutoRefresh />
       <div className={styles.body}>
         <header className={styles.matchPageHeader}><Link href="/">Home / Notizie</Link><h1>{filters.categoria === "Mercato" ? "Calciomercato" : "Notizie rossonere"}</h1><p>Notizie ufficiali, rassegna stampa e articoli AC1899.</p></header>
-        <NewsArchive key={`${filters.q ?? ""}:${filters.categoria ?? ""}`} entries={clientEntries} initialQuery={filters.q} initialCategory={filters.categoria} />
+        <NewsArchive key={`${filters.q ?? ""}:${filters.categoria ?? ""}`} entries={clientEntries} initialQuery={filters.q} initialCategory={filters.categoria} referenceTime={Date.now()} />
       </div>
     </main>
   );
