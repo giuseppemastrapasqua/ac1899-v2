@@ -7,6 +7,7 @@ import { getLocalNews, localNewsHref } from "../lib/local-news";
 import { getOfficialMilanCover } from "../lib/acmilan-news";
 import PremiumNewsCard, { type PremiumStory } from "../components/PremiumNewsCard";
 import NewsAutoRefresh from "../components/NewsAutoRefresh";
+import { isMarketStory } from "../lib/news-topic";
 import RabdoMatchCenter from "../components/RabdoMatchCenter";
 import styles from "./rabdo-home.module.css";
 
@@ -40,7 +41,6 @@ function VideoCard({ image, category, title, description, href, episode }: { ima
   </a>;
 }
 
-const isMarket = (s: Story) => /mercato/i.test(s.category ?? "") || /calciomercato|prestito|cessione|riscatto|rinnovo|trattativa|trasferimento|obiettivo di mercato|offerta per|interesse per/i.test(s.title);
 async function getHomeStories(): Promise<{market: PremiumStory[]; news: PremiumStory[]}> {
   const [manual, archive] = await Promise.all([
     (async (): Promise<Story[]> => {
@@ -60,7 +60,7 @@ async function getHomeStories(): Promise<{market: PremiumStory[]; news: PremiumS
     if (seen.has(key)) return false;
     seen.add(key); return true;
   });
-  const selectedMarket = all.filter(isMarket).slice(0,4);
+  const selectedMarket = all.filter(isMarketStory).slice(0,4);
   const marketUrls=new Set(selectedMarket.map(s=>s.href));
   const selectedNews = all.filter(s => !marketUrls.has(s.href)).slice(0,5);
   const withCover = async (s:Story): Promise<PremiumStory> => ({ ...s, image:s.image || (s.coverSource ? await getOfficialMilanCover(s.coverSource).catch(()=>undefined) : undefined) });

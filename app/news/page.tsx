@@ -2,6 +2,7 @@ import { isTestArticle } from "../../lib/article-seo";
 import NewsAutoRefresh from "../../components/NewsAutoRefresh";
 import Link from "next/link";
 import styles from "../rabdo-home.module.css";
+import { matchesNewsCategory } from "../../lib/news-topic";
 export const dynamic = "force-dynamic";
 import { sectionMetadata } from "../../lib/site-seo";
 
@@ -42,18 +43,24 @@ async function getEditorialArchive() {
 export default async function NewsPage({ searchParams }: { searchParams: Promise<{ q?: string; categoria?: string }> }) {
   const filters = await searchParams;
   const [local, editorial] = await Promise.all([getLocalNews(), getEditorialArchive()]);
-  const translated = await Promise.all(local.map(async ({ id, title, date, source, category, coverSource, hideSource }) => ({
+  const translated: (ArchiveEntry & {coverSource?:string})[] = local.map(({ id, title, date, source, category, coverSource, hideSource }) => ({
     title, date, source: hideSource ? "" : source, category, href: localNewsHref(id),
-    image: coverSource ? await getOfficialMilanCover(coverSource) : undefined,
-  })));
+    coverSource, coverId:coverSource ? id : undefined,
+  }));
   const seen = new Set<string>();
-  const entries = [...translated, ...editorial].filter(s => s.title && !isTestArticle(s.title) && Number.isFinite(Date.parse(s.date)) && Date.parse(s.date) <= Date.now()).sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).filter(s => {const key=s.title.toLocaleLowerCase("it").replace(/[^\p{L}\p{N}]/gu,"");if(seen.has(key))return false;seen.add(key);return true;});
+  const entries: (ArchiveEntry & {coverSource?: string})[] = [...translated, ...editorial].filter(s => s.title && !isTestArticle(s.title) && Number.isFinite(Date.parse(s.date)) && Date.parse(s.date) <= Date.now()).sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).filter(s => {const key=s.title.toLocaleLowerCase("it").replace(/[^\p{L}\p{N}]/gu,"");if(seen.has(key))return false;seen.add(key);return true;});
+  // Resolve only the initially displayed cards on the server. Other pages load their
+  // covers on demand from the read-only local article endpoint.
+  const visible = entries.filter(item => matchesNewsCategory(item, filters.categoria || "") &&
+    (item.title+" "+item.category).toLocaleLowerCase("it").includes((filters.q??"").trim().toLocaleLowerCase("it"))).slice(0,12);
+  await Promise.all(visible.map(async item=>{if(!item.image && item.coverSource)item.image=await getOfficialMilanCover(item.coverSource).catch(()=>undefined)}));
+  const clientEntries=entries.map(({coverSource,...item})=>item);
   return (
     <main className={styles.home}>
       <NewsAutoRefresh />
       <div className={styles.body}>
         <header className={styles.matchPageHeader}><Link href="/">Home / Notizie</Link><h1>{filters.categoria === "Mercato" ? "Calciomercato" : "Notizie rossonere"}</h1><p>Notizie ufficiali, rassegna stampa e articoli AC1899.</p></header>
-        <NewsArchive key={`${filters.q ?? ""}:${filters.categoria ?? ""}`} entries={entries} initialQuery={filters.q} initialCategory={filters.categoria} />
+        <NewsArchive key={`${filters.q ?? ""}:${filters.categoria ?? ""}`} entries={clientEntries} initialQuery={filters.q} initialCategory={filters.categoria} />
       </div>
     </main>
   );

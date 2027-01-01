@@ -3,8 +3,9 @@
 import { useState } from "react";
 import PremiumNewsCard from "./PremiumNewsCard";
 import styles from "../app/rabdo-home.module.css";
+import { matchesNewsCategory } from "../lib/news-topic";
 
-export type ArchiveEntry = { title: string; date: string; source: string; href: string; image?: string; category?: string };
+export type ArchiveEntry = { title: string; date: string; source: string; href: string; image?: string; category?: string; coverId?: string };
 const pageSize = 12;
 
 export default function NewsArchive({ entries, initialQuery = "", initialCategory = "" }: { entries: ArchiveEntry[]; initialQuery?: string; initialCategory?: string }) {
@@ -14,7 +15,7 @@ export default function NewsArchive({ entries, initialQuery = "", initialCategor
   const [category, setCategory] = useState(initialCategory);
   const categories = [...new Set(["Mercato", ...entries.map(item => item.category).filter((value): value is string => !!value)])].sort((a, b) => a.localeCompare(b, "it"));
   const sources = [...new Set(entries.map(item => item.source))].sort((a, b) => a.localeCompare(b, "it"));
-  const filtered = entries.filter(item => (!source || item.source === source) && (!category || item.category === category || (category === "Mercato" && /mercato|prestito|cessione|riscatto|rinnovo|trattativa|trasferimento|obiettivo di mercato|offerta per|interesse per/i.test(item.title + " " + item.category)))
+  const filtered = entries.filter(item => (!source || item.source === source) && matchesNewsCategory(item, category)
     && (item.title + " " + item.category).toLocaleLowerCase("it").includes(query.trim().toLocaleLowerCase("it")));
   const shown = filtered.slice(page * pageSize, (page + 1) * pageSize);
 

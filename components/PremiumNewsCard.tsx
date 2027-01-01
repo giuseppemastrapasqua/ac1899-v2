@@ -1,15 +1,25 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import styles from "../app/rabdo-home.module.css";
 
-export type PremiumStory = { title: string; date: string; href: string; category?: string; source?: string; image?: string };
+export type PremiumStory = { title: string; date: string; href: string; category?: string; source?: string; image?: string; coverId?: string };
 
 const formatDate = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", timeZone: "Europe/Rome" });
 const formatTime = new Intl.DateTimeFormat("it-IT", { hour:"2-digit", minute:"2-digit", timeZone:"Europe/Rome" });
 export default function PremiumNewsCard({ story, featured = false }: { story: PremiumStory; featured?: boolean }) {
   const [failed, setFailed] = useState<string>();
-  const supplied = story.image && (/^https:\/\//i.test(story.image) || /^\/(?!\/)/.test(story.image)) && story.image !== failed ? story.image : undefined;
+  const [loadedCover, setLoadedCover] = useState<{id:string; image:string}>();
+  useEffect(() => {
+    if (story.image || !story.coverId) return;
+    const controller = new AbortController();
+    const id=story.coverId;
+    fetch("/api/news-cover?id="+encodeURIComponent(id),{signal:controller.signal})
+      .then(r=>r.ok?r.json():null).then(data=>{if(typeof data?.image==="string")setLoadedCover({id,image:data.image})}).catch(()=>{});
+    return ()=>controller.abort();
+  },[story.image,story.coverId]);
+  const candidate = story.image || (loadedCover && loadedCover.id===story.coverId ? loadedCover.image : undefined);
+  const supplied = candidate && (/^https:\/\//i.test(candidate) || /^\/(?!\/)/.test(candidate)) && candidate !== failed ? candidate : undefined;
   const fallback = /mercato|scouting/i.test(story.category ?? "") ? "/rabdo/tattica.webp" : "/rabdo/hero.webp";
   const image = supplied || fallback;
   const date = new Date(story.date);
