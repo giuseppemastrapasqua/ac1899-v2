@@ -63,10 +63,10 @@ async function getHomeStories(): Promise<{market: PremiumStory[]; news: PremiumS
   });
   const selectedMarket = all.filter(isMarketStory).slice(0,4);
   const marketUrls=new Set(selectedMarket.map(s=>s.href));
-  const selectedNews = all.filter(s => !marketUrls.has(s.href)).slice(0,5);
+  const selectedNews = all.filter(s => !marketUrls.has(s.href)).slice(0,7);
   const withCover = async (s:Story): Promise<PremiumStory> => ({ ...s, image:s.image || (s.coverSource ? await getOfficialMilanCover(s.coverSource).catch(()=>undefined) : undefined) });
   const [market,news] = await Promise.all([Promise.all(selectedMarket.map(withCover)),Promise.all(selectedNews.map(withCover))]);
-  if(news.length===5){
+  if(news.length===7){
     // Prefer the newest article with a genuinely high-resolution original photo.
     // The remaining articles retain their date ordering and are never removed.
     let index=0;
@@ -78,11 +78,12 @@ async function getHomeStories(): Promise<{market: PremiumStory[]; news: PremiumS
     }
     if(hd){
       const [lead]=news.splice(index,1);
-      news.unshift({...lead,image:hd.image,imageWidth:hd.width,imageHeight:hd.height});
+      news.push({...lead,image:hd.image,imageWidth:hd.width,imageHeight:hd.height});
     }else{
       // The large tile uses native-HD RABDO artwork (marked illustrative) if no
       // genuine photo qualifies. Small cards still use their source images.
-      news[0]={...news[0],image:undefined};
+      const [lead]=news.splice(0,1);
+      news.push({...lead,image:undefined});
     }
   }
   return {market,news};
@@ -130,7 +131,7 @@ export default async function Home() {
 
       <section id="notizie" className={styles.section}>
         <SectionTitle title="Ultime notizie" href="/news" action="Tutte le notizie"/>
-        {news.length ? <div className={`${styles.newsFrontGrid} ${news.length===5?styles.newsFrontFeatured:""}`}>{news.map((s,i)=><PremiumNewsCard key={s.href} story={s} featured={news.length===5 && i===0}/>)}</div> : <div className={styles.emptyNews}><Link href="/news">Consulta l’archivio della redazione →</Link></div>}
+        {news.length ? <div className={`${styles.newsFrontGrid} ${news.length===7?styles.newsFrontFeatured:""}`}>{news.map((s,i)=><PremiumNewsCard key={s.href} story={s} featured={news.length===7 && i===news.length-1}/>)}</div> : <div className={styles.emptyNews}><Link href="/news">Consulta l’archivio della redazione →</Link></div>}
       </section>
 
       <section id="rabdo-lab" className={styles.section} aria-label="RABDO Lab">

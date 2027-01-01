@@ -120,3 +120,14 @@
 /* The featured cover is rendered from a native-HD image without hover enlargement. */
 .newsFrontFeatured .newsFeatured .newsPhoto img,
 .newsFrontFeatured .newsFeatured:hover .newsPhoto img{transform:none;image-rendering:auto}
+
+/* Six equal news cards + one wide final story: 4 on the first row, 2 + wide on the second. */
+.newsFrontFeatured .newsFeatured{grid-column:span 2;grid-row:auto}
+.newsFrontFeatured .newsFeatured .newsCardLink{min-height:clamp(265px,21vw,340px)}
+.newsFrontFeatured .newsFeatured .newsCopy{padding:clamp(19px,2vw,29px);padding-top:72px;gap:10px}
+.home .newsFrontFeatured .newsFeatured .newsCopy h3{font-size:clamp(24px,2.1vw,34px);line-height:1.15}
+.newsFrontFeatured .newsFeatured .newsPhoto img{object-position:center 42%}
+.newsFrontFeatured .newsFeatured .newsPhoto:after{background:linear-gradient(180deg,#080a0c08 0%,#080a0c0a 14%,#080a0c68 47%,#080a0ced 85%,#090a0d 100%)}
+@media(max-width:1050px){.newsFrontFeatured .newsFeatured .newsCardLink{min-height:clamp(265px,40vw,345px)}}
+@media(max-width:720px){.newsFrontFeatured .newsFeatured .newsCardLink{min-height:clamp(240px,65vw,310px)}.newsFrontFeatured .newsFeatured .newsCopy{padding:19px;padding-top:68px;gap:9px}.home .newsFrontFeatured .newsFeatured .newsCopy h3{font-size:clamp(23px,5.9vw,29px)}}
+@media(max-width:350px){.newsFrontFeatured .newsFeatured{grid-column:auto}}
