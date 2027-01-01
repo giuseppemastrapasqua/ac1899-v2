@@ -146,3 +146,61 @@
 .ticker .tickerCopy{min-width:0;flex:1}
 .sideStory>.freshBadge{top:12px;left:12px}
 @media(max-width:720px){.freshBadge{top:6px;left:6px;padding:4px 6px;font-size:9px;letter-spacing:.03em;max-width:calc(100% - 12px)}.ticker .tickerNew{font-size:8px}.newsFrontFeatured .newsFeatured .newsPhoto .freshBadge{top:10px;left:10px}}
+
+/* RABDO LAB — an original editorial catalogue, ready from the first episode. */
+.heroActions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.heroExplore{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:12px 17px;border-radius:4px;border:1px solid #ffffff5c;background:#1114178c;font:700 12px/1.2 "Rabdo Manrope",Arial,sans-serif;color:#f6f6f7!important;transition:background .2s,border-color .2s}
+.heroExplore:hover{background:#24262b;border-color:#fff}
+.home .formatIntro{font-size:14px;line-height:1.55;color:#b9bbc2;margin:-3px 0 18px}
+.formatGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.formatCard{display:flex;flex-direction:column;min-width:0;background:#111316;border:1px solid #303238;border-radius:6px;overflow:hidden;transition:border-color .2s,box-shadow .2s}
+.formatCard:hover{border-color:#b24a53;box-shadow:0 6px 24px #0005}
+.formatCover{position:relative;display:block;aspect-ratio:16/8.5;overflow:hidden;background:#1d2125}
+.formatCover img,.formatCoverShade{position:absolute;inset:0;width:100%;height:100%}
+.formatCover img{object-fit:cover;transition:transform .35s ease}
+.formatCover:hover img{transform:scale(1.025)}
+.formatCoverShade{background:linear-gradient(180deg,#0b0d1000 23%,#0b0d1040 46%,#0b0d10fc 100%)}
+.home .formatCover h3{position:absolute;left:19px;right:13px;bottom:15px;padding-left:11px;border-left:4px solid #e63b46;font-family:"Rabdo Barlow",Arial,sans-serif;font-size:clamp(28px,2.5vw,39px);line-height:.98;letter-spacing:.025em;text-shadow:0 1px 10px #000a}
+.formatBody{padding:16px 18px 14px;display:flex;flex-direction:column;gap:15px;flex:1}
+.home .formatBody>p{font-size:13px;line-height:1.55;color:#c5c6cb;min-height:3.1em}
+.formatEpisode,.formatEmpty{display:flex;align-items:center;gap:11px;border-top:1px solid #292c31;border-bottom:1px solid #292c31;min-height:78px;padding:11px 0;margin-top:auto}
+.formatEpisode>img{width:91px;aspect-ratio:16/9;object-fit:cover;border-radius:3px;flex:none}
+.formatEpisode>div,.formatEmpty>div{flex:1;min-width:0}
+.formatEpisodeLabel,.formatNewText,.formatEmpty div>span{display:block;color:#9da1a7;font:700 9px/1.35 "Rabdo Manrope",Arial,sans-serif;letter-spacing:.055em;margin-bottom:4px}
+.formatNewText{color:#ff737c}
+.formatEpisode strong,.formatEmpty strong{display:block;font:700 12px/1.35 "Rabdo Manrope",Arial,sans-serif;overflow-wrap:anywhere}
+.formatEpisode:hover strong{color:#ff747c}
+.formatPlay{color:#ec4650;font-size:13px}
+.formatEmptyIcon{width:52px;height:40px;display:grid;place-items:center;flex:none;border:1px dashed #464950;border-radius:4px;color:#777c85;font-size:12px;background:#17191d}
+.formatEmpty strong{color:#e0e1e4;margin-bottom:5px}
+.formatEmpty div>span{font-size:11px;font-weight:400;letter-spacing:0;margin:0}
+.formatLink{display:flex;align-items:center;justify-content:space-between;font:700 12px/1.4 "Rabdo Manrope",Arial,sans-serif;gap:12px;color:#f2f2f4!important}
+.formatLink span{color:#ff6b74;font-size:17px}
+.formatLink:hover{color:#ff6b74!important}
+.formatBreadcrumb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;color:#a8abb2;padding:20px 0}
+.formatBreadcrumb a:hover{color:#ff6975}
+.formatPageHero{display:flex;align-items:flex-end;min-height:clamp(285px,33vw,490px);background-size:cover;background-position:center;border:1px solid #303238;border-radius:6px;padding:clamp(24px,4vw,56px)}
+.formatPageHero>div{max-width:660px}
+.home .formatPageHero h1{font-size:clamp(44px,6.6vw,91px);line-height:.92;text-shadow:0 2px 6px #0006}
+.home .formatPageHero p{margin-top:19px;font-size:clamp(14px,1.35vw,19px);max-width:48ch;line-height:1.45;color:#e0e0e2}
+.home .formatPageHero .formatSubjects{font-size:12px;font-weight:700;color:#ff838b}
+.formatNav{display:flex;gap:7px;flex-wrap:wrap;margin-top:18px}
+.formatNav a{padding:9px 13px;border:1px solid #33363c;border-radius:3px;font:700 11px/1.3 "Rabdo Manrope",Arial,sans-serif;background:#14161a;color:#d9dbe0}
+.formatNav a[aria-current="page"]{border-color:#e54651;background:#34161d;color:#fff}
+.formatNav a:hover{border-color:#ed4652}
+.formatArchive{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.formatArchiveCard{display:flex;flex-direction:column;background:#111316;border:1px solid #303238;border-radius:6px;overflow:hidden;min-width:0}
+.formatArchiveCard:hover{border-color:#e54b56}
+.formatArchiveImage{position:relative;aspect-ratio:16/9;overflow:hidden}
+.formatArchiveImage img{width:100%;height:100%;object-fit:cover}
+.formatArchiveCard>div:last-child{padding:17px;display:flex;flex-direction:column;gap:9px;flex:1}
+.home .formatArchiveCard p{font-size:11px;color:#a7aab1;font-weight:700}
+.home .formatArchiveCard h3{font:700 clamp(19px,1.75vw,25px)/1.23 "Rabdo Manrope",Arial,sans-serif}
+.formatArchiveCard .cardLink{margin-top:auto}
+.formatArchiveEmpty{padding:clamp(25px,4vw,48px);background:linear-gradient(115deg,#181c21,#111316);border:1px solid #303238;border-radius:6px}
+.home .formatArchiveEmpty h3{font-size:clamp(25px,3vw,39px)}
+.home .formatArchiveEmpty p{margin:12px 0 20px;max-width:62ch;color:#b9bbc2;font-size:14px;line-height:1.55}
+.formatArchiveEmpty .formatLink{width:max-content}
+@media(max-width:1050px){.formatGrid,.formatArchive{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.formatGrid,.formatArchive{grid-template-columns:1fr;gap:13px}.formatCover{aspect-ratio:16/8}.home .formatCover h3{font-size:35px}.formatBody{padding:15px}.home .formatBody>p{min-height:unset}.formatEpisode,.formatEmpty{margin-top:0}.formatPageHero{min-height:310px}.formatPageHero>div{max-width:100%}.home .formatPageHero h1{font-size:clamp(39px,11vw,60px)}.formatNav a{font-size:10px;padding:8px 9px}}
+@media(prefers-reduced-motion:reduce){.formatCard,.formatCover img,.heroExplore{transition:none}}

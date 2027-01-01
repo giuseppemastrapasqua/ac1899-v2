@@ -12,7 +12,9 @@ import { isMarketStory } from "../lib/news-topic";
 import RabdoMatchCenter from "../components/RabdoMatchCenter";
 import styles from "./rabdo-home.module.css";
 import { contentFreshness } from "../lib/content-freshness";
-import { getRabdoVideos, type RabdoVideo } from "../lib/rabdo-video-feed";
+import { getRabdoVideos } from "../lib/rabdo-video-feed";
+import { RABDO_CHANNEL as YT, RABDO_VIDEO as VIDEO, MONZA_PREMIERE as premiere, RABDO_BASE_VIDEOS as baseVideos } from "../lib/rabdo-formats";
+import RabdoFormats from "../components/RabdoFormats";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -21,21 +23,6 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
   openGraph: { title: "AC1899.IT · Il calcio, oltre il risultato", description: "Analisi, tattica e storie del Milan.", url: "/", images: ["/rabdo/hero.webp"] },
 };
-
-const YT = "https://www.youtube.com/@rabdoac1899";
-const VIDEO = {
-  mercato: "https://youtu.be/EO_1uYqHL60",
-  monza: "https://youtu.be/d1CbOhQlXas",
-  krosche: "https://youtu.be/d2WD8cFbZQM",
-  storia: "https://youtu.be/kJAZY1CI2Go",
-};
-const premiere = Date.parse("2027-01-01T20:00:00+01:00");
-const baseVideos: RabdoVideo[] = [
-  { href: VIDEO.mercato, image: "/rabdo/mercato.webp", category: "MERCATO · EP.1/27", title: "Le alternative a Ramos", publishedAt: "2027-01-01" },
-  { href: VIDEO.monza, image: "/rabdo/match.webp", category: "MATCH LAB · EP.2/27", title: "Monza–Milan: la partita da leggere", publishedAt: "2027-01-01T20:00:00+01:00" },
-  { href: VIDEO.storia, image: "/rabdo/storia.webp", category: "STORIE ROSSONERE", title: "La voglia di esserci" },
-  { href: VIDEO.krosche, image: "/rabdo/krosche.webp", category: "SCOUTING LAB", title: "Il metodo Krösche" },
-];
 
 type Story = PremiumStory & { coverSource?: string };
 const background = (file: string) => ({ backgroundImage: `linear-gradient(90deg, rgba(7,8,9,.93), rgba(7,8,9,.4) 57%, rgba(7,8,9,.03)), url('/rabdo/${file}.webp')` });
@@ -124,7 +111,7 @@ export default async function Home() {
 
     <section className={styles.opening} aria-label="In primo piano">
       <article className={styles.hero}>
-        <div className={styles.heroContent}><span className={styles.heroLabel}>RABDO LAB</span><h1>IL CALCIO,<br/>OLTRE IL RISULTATO.</h1><p>Analisi, tattica e storie del Milan.</p><a className={styles.primary} href={latest?.href ?? YT} target="_blank" rel="noopener noreferrer"><span aria-hidden="true">▶</span> {newestFresh ? "Guarda il nuovo video" : "Guarda l’ultimo video"}</a></div>
+        <div className={styles.heroContent}><span className={styles.heroLabel}>RABDO LAB</span><h1>IL CALCIO,<br/>OLTRE IL RISULTATO.</h1><p>Analisi, tattica e storie del calcio.</p><div className={styles.heroActions}><a className={styles.primary} href={latest?.href ?? YT} target="_blank" rel="noopener noreferrer"><span aria-hidden="true">▶</span> {newestFresh ? "Guarda il nuovo video" : "Guarda l’ultimo video"}</a><Link className={styles.heroExplore} href="#rabdo-lab">Esplora RABDO Lab →</Link></div></div>
       </article>
       <div className={styles.side}>
         <article className={[styles.sideStory, monzaFresh && styles.freshCard].filter(Boolean).join(" ")} style={background("match")}>
@@ -157,12 +144,7 @@ export default async function Home() {
       </section>
 
       <section id="rabdo-lab" className={styles.section} aria-label="RABDO Lab">
-        <SectionTitle title="RABDO Lab" href={YT} action="Tutti i video"/>
-        <div className={styles.editorialGrid}>
-          <Link className={styles.featureCard} href="#match-center" style={{backgroundImage:"linear-gradient(0deg,#070809 2%,transparent 80%),url('/rabdo/tattica.webp')"}}><span>TATTICA</span><h3>Imparare a leggere la partita</h3><p>Movimenti, principi e scelte di gioco.</p></Link>
-          <Link className={styles.featureCard} href="#scouting" style={{backgroundImage:"linear-gradient(0deg,#070809 2%,transparent 80%),url('/rabdo/match.webp')"}}><span>SCOUTING</span><h3>Oltre il nome, il profilo</h3><p>Analisi tecnica, numeri e compatibilità.</p></Link>
-          <Link className={styles.featureCard} href="#documentari" style={{backgroundImage:"linear-gradient(0deg,#070809 2%,transparent 80%),url('/rabdo/storia.webp')"}}><span>DOCUMENTARI</span><h3>Le storie dietro il calcio</h3><p>Il racconto oltre i novanta minuti.</p></Link>
-        </div>
+        <RabdoFormats videos={available} now={now}/>
       </section>
 
       <section id="scouting" className={styles.section}>
