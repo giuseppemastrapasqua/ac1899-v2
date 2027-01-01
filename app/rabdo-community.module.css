@@ -1,0 +1,97 @@
+.community{--red:#e43b46;--muted:#a9adb5;--line:#31343a;--surface:#121418;font-family:"Rabdo Manrope",Arial,sans-serif;color:#f5f5f7;min-width:0}
+.sectionHead{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;padding:24px 24px 20px;border:1px solid #383b42;border-radius:6px 6px 0 0;background:linear-gradient(90deg,#181014f9,#181014d9 48%,#17191bad),url('/rabdo/storia.webp') center 53%/cover}
+.brandLabel{display:block;color:#ff747d;font:700 10px/1.3 "Rabdo Manrope",Arial,sans-serif;letter-spacing:.13em;margin-bottom:8px}
+.sectionHead h2{font-size:clamp(35px,4.2vw,58px);letter-spacing:.025em;line-height:.96}
+.sectionHead p{color:#d7d9de;font-size:13px;margin-top:8px!important}
+.enter{padding:10px 14px;min-height:42px;border:1px solid #e34a56;background:#ad1f2c;border-radius:4px;font-weight:700;font-size:12px;display:inline-flex;align-items:center;justify-content:center;flex:none;color:#fff!important}
+.enter:hover{background:#de3443}
+.demo{padding:9px 13px;border:1px solid #4b3b32;background:#241e1a;color:#e3c9b0;font-size:11px;font-weight:700;line-height:1.55;border-radius:4px;margin:12px 0!important}
+.mainGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px;align-items:stretch}
+.card{background:var(--surface);border:1px solid #30333a;border-radius:6px;padding:clamp(15px,2.1vw,24px);display:flex;flex-direction:column;gap:14px;min-width:0;scroll-margin-top:94px}
+.cardHeading{display:flex;align-items:center;gap:12px}
+.icon{display:inline-flex;align-items:center;justify-content:center;width:39px;height:39px;flex:none;border:1px solid #613039;color:#ff747d;background:#29191e;border-radius:5px}
+.cardHeading h3{font-size:clamp(24px,2.35vw,32px);line-height:1}
+.cardHeading p{color:var(--muted);font-size:11px;margin-top:5px!important;line-height:1.4}
+.card h4{font:700 clamp(15px,1.3vw,19px)/1.35 "Rabdo Manrope",Arial,sans-serif;margin:0;color:#f4f4f6}
+.pollOptions{display:grid;gap:6px}
+.pollOption{display:flex;gap:10px;align-items:center;min-height:42px;padding:9px 11px;background:#1a1d21;border:1px solid #35383e;border-radius:4px;color:#e0e1e4;font-size:12px;cursor:pointer}
+.pollOption:hover,.pollOption.selected{border-color:#e34953;background:#351a21}
+.pollOption input{accent-color:#ed3b46;width:15px;height:15px;flex:none;margin:0}
+.pollOption span{flex:1}
+.pollOption b{color:#ff737c}
+.primary,.secondary{appearance:none;display:inline-flex;align-items:center;justify-content:center;min-height:42px;border-radius:4px;padding:11px 14px;font:700 12px/1.3 "Rabdo Manrope",Arial,sans-serif;cursor:pointer;transition:background .16s;color:#fff;text-align:center}
+.primary{border:1px solid #e64651;background:#ca2633;margin-top:auto}
+.primary:hover:not(:disabled){background:#e53e4a}
+.primary:disabled{opacity:.48;cursor:not-allowed}
+.secondary{border:1px solid #464a50;background:#24272c}
+.secondary:hover{border-color:#ff737c}
+.community button:focus-visible,.community input:focus-visible,.community select:focus-visible,.community textarea:focus-visible{outline:2px solid #ff7b83;outline-offset:3px}
+.notice{color:#f5dee0;background:#25191e;border:1px solid #60323a;border-left:3px solid #e33d49;border-radius:4px;padding:11px 12px;font-size:12px;line-height:1.55;margin:0!important}
+.fixtureTag{font-weight:700;font-size:10px;letter-spacing:.1em;color:#aab0b9;text-align:center;margin-top:1px}
+.fixture{display:grid;grid-template-columns:1fr 22px 1fr;align-items:center;max-width:375px;width:100%;margin:1px auto 4px;gap:10px;text-align:center}
+.fixture>div{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0}
+.fixture strong{font-size:16px}
+.fixture select{font:700 26px/1.2 "Rabdo Barlow",Arial,sans-serif;width:72px;min-height:54px;text-align:center;padding:7px 8px;cursor:pointer}
+.versus{font:700 30px "Rabdo Barlow",Arial,sans-serif;color:#b8bcc2;align-self:end;margin-bottom:13px}
+.community select,.community textarea,.community input[type=text]{color:#fff;background:#1a1d23;border:1px solid #454952;border-radius:4px;max-width:100%}
+.rules{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 14px;color:#aeb2b9;font-size:10px;border-top:1px solid #30333a;padding-top:10px}
+.rules b{color:#f9f9f9}
+.featureLinks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.featureLink{display:flex;align-items:center;gap:10px;padding:13px 10px;background:#111316;border:1px solid #31343a;border-radius:5px;min-width:0;transition:border-color .15s}
+.featureLink:hover{border-color:#f24a55}
+.featureLink .icon{width:32px;height:32px}
+.featureLink>div{flex:1;min-width:0}
+.featureLink strong{font-size:12px;display:block;margin-bottom:3px}
+.featureLink>div>span{display:block;font-size:10px;color:#aeb3ba;line-height:1.35}
+.arrow{color:#f36d77;font-size:15px;align-self:flex-start}
+.hubHero{min-height:clamp(230px,30vw,390px);background:linear-gradient(90deg,#0c0d0ff2,#0e0e11b7 46%,#0e0e111c),url('/rabdo/storia.webp') center 53%/cover;display:flex;align-items:flex-end;padding:clamp(24px,4vw,48px);border:1px solid #353238;border-radius:6px}
+.hubHero h1{font-size:clamp(50px,7vw,100px);line-height:.9;letter-spacing:.015em}
+.hubHero p{max-width:53ch;font-size:clamp(13px,1.4vw,18px);color:#e2e2e5;line-height:1.5;margin:15px 0 0!important}
+.hubNav{display:flex;gap:7px;flex-wrap:wrap;margin:15px 0}
+.hubNav a{padding:10px 13px;border:1px solid #35383e;background:#14161a;border-radius:3px;font-size:12px;font-weight:700}
+.hubNav a:hover{border-color:#ed4652;color:#fff}
+.copy{font-size:12px;line-height:1.55;color:#bfc3ca;margin:0!important}
+.ratingRows{display:grid;gap:6px}
+.ratingRows>label{display:flex;justify-content:space-between;align-items:center;gap:7px;border-bottom:1px solid #30333a;padding:7px 0;font-size:13px;font-weight:700}
+.ratingRows>label>span{display:flex;align-items:center;gap:8px}
+.avatar{display:grid;place-items:center;width:32px;height:32px;background:#31191f;border:1px solid #603139;border-radius:50%;font-size:11px;color:#ff818a;font-weight:700}
+.ratingRows select,.lineupTop select{padding:8px 10px;font-size:12px;min-width:74px}
+.quizProgress{display:flex;gap:5px}
+.quizProgress i{height:4px;border-radius:2px;background:#343840;flex:1}
+.quizProgress i.done{background:#e44652}
+.smallLabel{font-size:10px;font-weight:700;letter-spacing:.08em;color:#aeb1b9}
+.quizAnswers{display:grid;gap:7px}
+.quizAnswers button{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;background:#1a1d21;border:1px solid #363940;border-radius:4px;color:#f5f5f7;padding:12px;font-size:12px;cursor:pointer}
+.quizAnswers button:hover{border-color:#f36b76;background:#301c22}
+.quizAnswers button span{color:#f36b76}
+.quizScore{text-align:center;background:#1b2221;padding:12px;border:1px solid #36554b;border-radius:5px}
+.quizScore strong{display:block;font:700 43px/1 "Rabdo Barlow",Arial,sans-serif;color:#b0d7bd}
+.quizScore span{font-size:10px;letter-spacing:.08em}
+.quizReview{display:grid;gap:8px}
+.quizReview p{border-bottom:1px solid #34383e;padding-bottom:8px!important;font-size:12px;line-height:1.4}
+.quizReview span{display:block;color:#aeb3ba;font-weight:400;margin-top:3px}
+.questionForm{display:flex;flex-direction:column;gap:10px;flex:1}
+.questionForm label{font-size:13px;font-weight:700}
+.questionForm textarea{width:100%;min-height:110px;padding:11px;font:12px/1.55 "Rabdo Manrope",Arial,sans-serif;resize:vertical}
+.charCount{text-align:right;font-size:10px;color:#aeb3ba}
+.questionQuote{border-left:3px solid #e23b46;background:#1e1b21;padding:12px;margin:0;overflow-wrap:anywhere;line-height:1.5;color:#f4e3e7;font-size:14px}
+.lineupTop{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:700}
+.pitch{isolation:isolate;position:relative;display:flex;flex-direction:column;justify-content:space-around;min-height:380px;padding:14px 8px;border:2px solid #8da49a;background:repeating-linear-gradient(0deg,#234b3c 0,#234b3c 13%,#1d4134 13%,#1d4134 26%);border-radius:3px;overflow:hidden}
+.pitchHalf,.pitchCircle,.penaltyTop,.penaltyBottom{position:absolute;border:1px solid #aebfb16e;pointer-events:none;z-index:-1}
+.pitchHalf{left:0;right:0;top:50%;border-width:1px 0 0}
+.pitchCircle{height:78px;width:78px;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%}
+.penaltyTop,.penaltyBottom{width:49%;height:13%;left:25.5%}
+.penaltyTop{top:0;border-top:0}
+.penaltyBottom{bottom:0;border-bottom:0}
+.pitchRow{display:flex;justify-content:space-evenly;gap:5px}
+.pitchPlayer{display:flex;align-items:center;flex-direction:column;gap:4px;min-width:0;flex:0 1 100px}
+.pitchPlayer>span{display:grid;place-items:center;width:33px;height:33px;border-radius:50%;background:#c82b36;color:#fff;border:1px solid #efb4b8;font-size:10px;font-weight:700;box-shadow:0 2px 6px #0006}
+.pitchPlayer input{width:100%;max-width:93px;background:#10251eea;border:1px solid #8da49a79;color:white;border-radius:3px;font-size:10px;padding:5px 3px;text-align:center}
+.pitchPlayer input::placeholder{color:#b4ccc1}
+.leaderboard{display:flex;gap:14px;justify-content:space-between;align-items:center;background:linear-gradient(110deg,#26191e,#15171b);border:1px solid #583038;border-radius:6px;padding:20px;margin-top:15px}
+.leaderboard h3{font-size:28px}
+.leaderboard p{font-size:12px;line-height:1.5;color:#bcbec4;margin:7px 0 0!important}
+.leaderboard>span{color:#faacb2;font-size:11px;font-weight:700;white-space:nowrap}
+@media(max-width:1100px){.featureLinks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.sectionHead{align-items:flex-start;flex-direction:column;padding:17px}.enter{width:100%}.mainGrid{grid-template-columns:1fr}.featureLinks{grid-template-columns:1fr}.card{scroll-margin-top:115px;padding:15px}.leaderboard{align-items:flex-start;flex-direction:column}.pitch{min-height:350px}.hubHero{min-height:250px}.hubNav a{font-size:11px;padding:9px 10px}}
+@media(prefers-reduced-motion:reduce){.community *{transition:none!important}}

@@ -15,6 +15,7 @@ import { contentFreshness } from "../lib/content-freshness";
 import { getRabdoVideos } from "../lib/rabdo-video-feed";
 import { RABDO_CHANNEL as YT, RABDO_VIDEO as VIDEO, MONZA_PREMIERE as premiere, RABDO_BASE_VIDEOS as baseVideos } from "../lib/rabdo-formats";
 import RabdoFormats from "../components/RabdoFormats";
+import CommunityLab from "../components/CommunityLab";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -137,6 +138,8 @@ export default async function Home() {
         <div id="ai-room"><RabdoMatchCenter feed={feed} videoHref={VIDEO.monza} videoAvailable={monzaPublished}/></div>
         {!monzaPublished && <p className={styles.notice}>EP.2/27 · L’analisi video Monza–Milan è programmata per il 1° gennaio alle 20:00 (ora italiana).</p>}
       </section>
+
+      <section id="community" className={styles.section} aria-label="Curva 1899"><CommunityLab/></section>
 
       <section id="notizie" className={styles.section}>
         <SectionTitle title="Ultime notizie" href="/news" action="Tutte le notizie"/>
