@@ -116,6 +116,7 @@ export default function AdminPage() {
   }
 
   const cards = [
+    { title: "RABDO Community", text: "Gestisci i sondaggi e leggi le domande inviate dai tifosi.", href: "/community#redazione" },
     { title: "Portafoglio notizie", text: "Tutte le proposte raccolte oggi, fonti estere, bozze e verifiche in un unico posto.", href: "/admin/redazione" },
     { title: "Il Milan sui social · Tifosi", text: "Invita gli autori, leggi i contributi e approva gli articoli prima della pubblicazione.", href: "/admin/tifosi" },
     {

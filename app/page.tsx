@@ -15,6 +15,7 @@ import { contentFreshness } from "../lib/content-freshness";
 import { getRabdoVideos } from "../lib/rabdo-video-feed";
 import { RABDO_CHANNEL as YT, RABDO_VIDEO as VIDEO, MONZA_PREMIERE as premiere, RABDO_BASE_VIDEOS as baseVideos } from "../lib/rabdo-formats";
 import RabdoFormats from "../components/RabdoFormats";
+import RabdoCommunity from "../components/RabdoCommunity";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -126,6 +127,7 @@ export default async function Home() {
     </section>
 
     <div className={styles.body}>
+      <RabdoCommunity compact />
       <section id="calciomercato" className={styles.section}>
         <SectionTitle title="Calciomercato" href="/news?categoria=Mercato" action="Tutto il mercato"/>
         {market.length ? <div className={styles.marketNewsGrid}>{market.map(s=><PremiumNewsCard key={s.href} story={s} referenceTime={now}/>)}</div> : <div className={styles.emptyNews}><Link href="/news?categoria=Mercato">Apri le notizie di mercato →</Link></div>}
@@ -169,3 +171,4 @@ export default async function Home() {
     </div>
   </main>;
 }
+

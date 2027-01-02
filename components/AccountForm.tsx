@@ -55,8 +55,8 @@ export default function AccountForm() {
   return <section className="account-form ac1899-box mx-auto max-w-lg space-y-5 p-6 sm:p-8">
     <span className="text-sm font-bold text-red-700">COMMUNITY AC1899</span>
     <h1 className="text-3xl">{userName ? "Il tuo account" : mode === "signup" ? "Iscriviti" : "Accedi"}</h1>
-    <p>{userName ? "Benvenuto, " + userName + "." : "Unisciti alla community per commentare gli articoli e votare. Nei commenti sarà visibile il tuo nickname, non la tua email."}</p>
-    {userName ? <div className="grid gap-3"><Link className="font-bold text-red-700 underline" href="/scrivi">Sei un autore invitato? Apri il tuo spazio di scrittura</Link><Link className="account-primary rounded-lg bg-red-700 px-4 py-3 text-center font-bold text-white" href="/news">Leggi, commenta e vota</Link><button type="button" disabled={busy} onClick={async () => { setBusy(true); const { error } = await supabase.auth.signOut(); setFeedback(error ? { error: true, text: "Uscita non riuscita. Riprova." } : undefined); setBusy(false); }} className="rounded-lg border p-3">Esci</button></div> : <>
+    <p>{userName ? "Benvenuto, " + userName + "." : "Unisciti alla community per votare, partecipare ai pronostici e inviare domande. Nei commenti sarà visibile il tuo nickname, non la tua email."}</p>
+    {userName ? <div className="grid gap-3"><Link className="font-bold text-red-700 underline" href="/scrivi">Sei un autore invitato? Apri il tuo spazio di scrittura</Link><Link className="account-primary rounded-lg bg-red-700 px-4 py-3 text-center font-bold text-white" href="/community">Entra nella RABDO Community</Link><button type="button" disabled={busy} onClick={async () => { setBusy(true); const { error } = await supabase.auth.signOut(); setFeedback(error ? { error: true, text: "Uscita non riuscita. Riprova." } : undefined); setBusy(false); }} className="rounded-lg border p-3">Esci</button></div> : <>
       <form onSubmit={submit} className="grid gap-4" aria-busy={busy}>
         {mode === "signup" && <label className="grid gap-1">Nickname<input className={field} name="nickname" autoComplete="nickname" required minLength={3} maxLength={30} pattern="[A-Za-z0-9_.\-]{3,30}" value={nickname} onChange={e => setNickname(e.target.value)} aria-describedby="nickname-help" /><span id="nickname-help" className="text-sm text-gray-600">3–30 caratteri: lettere, numeri, punto, trattino o underscore.</span></label>}
         <label className="grid gap-1">Email<input className={field} name="email" type="email" autoComplete="email" maxLength={254} required value={email} onChange={e => setEmail(e.target.value)} /></label>
@@ -69,3 +69,4 @@ export default function AccountForm() {
     <p className="text-sm text-gray-600">L’iscrizione alla newsletter è separata dalla creazione dell’account.</p>
   </section>;
 }
+
